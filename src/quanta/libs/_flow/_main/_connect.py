@@ -646,6 +646,8 @@ class main(db, type('public_keys', (), config.recommend_settings.key)):
         x.index = x.index.astype('datetime64[ns]')
         fill_index = pd.MultiIndex.from_product([day_index, x[self.code].unique()], names=[self.trade_dt, self.code])
         obj = pd.DataFrame(index=fill_index).reset_index(self.code)
+        # pandas>=3.0: calendar index may be datetime64[us], align with x's datetime64[ns]
+        obj.index = obj.index.astype('datetime64[ns]')
         obj = pd.merge_asof(obj, x, by=self.code, left_index=True, right_index=True)
 
         obj['Q'] = obj.index.to_period('Q')
@@ -754,6 +756,8 @@ class main(db, type('public_keys', (), config.recommend_settings.key)):
         x.index = x.index.astype('datetime64[ns]')
         fill_index = pd.MultiIndex.from_product([day_index, x[self.code].unique()], names=[self.trade_dt, self.code])
         obj = pd.DataFrame(index=fill_index).reset_index(self.code)
+        # pandas>=3.0: calendar index may be datetime64[us], align with x's datetime64[ns]
+        obj.index = obj.index.astype('datetime64[ns]')
         obj = pd.merge_asof(obj, x, by=self.code, left_index=True, right_index=True)
 
         obj['Q'] = obj.index.to_period('Q')
