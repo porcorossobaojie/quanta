@@ -137,7 +137,7 @@ class Series(pd.Series):
         -----------------------------------------------------------------------
         """
         total_weight = 1.0 if total_weight is None else total_weight
-        x = self.copy()
+        x = self.astype('float64')
         meta_values = x.values
         if zero_adj: # 平衡买卖 np.nansum is 5 more fast than pandas.sum()
             pos = meta_values > 0
@@ -416,7 +416,7 @@ class Series(pd.Series):
         """
         total_weight = 1 if total_weight is None else total_weight
         if self.__zero_check__:
-            x = self.copy()
+            x = self.astype('float64')
         else:
             x = self.__pos_neg_rebalance__(zero_adj, total_weight * cash)
             x.values[:] = x.values / self.current().values
@@ -445,7 +445,7 @@ class Series(pd.Series):
 
     def __assets_to_share__(self, **kwargs: Any) -> 'Series':
         """Converts assets to share counts | 将资产转换为持股数量"""
-        x = self.copy()
+        x = self.astype('float64')
         x.values[:] = x.values / self.current().values
         x._unit = 'share'
         return x
@@ -458,7 +458,7 @@ class Series(pd.Series):
     ) -> 'Series':
         """Converts shares to weights | 将持股数量转换为权重"""
         total_weight = 1 if total_weight is None else total_weight
-        x = self.copy()
+        x = self.astype('float64')
         if not self.__zero_check__:
             x.values[:] = x.values * self.current().values
             x = x.__assets_to_weight__(zero_adj, total_weight)
@@ -467,7 +467,7 @@ class Series(pd.Series):
 
     def __share_to_assets__(self, **kwargs: Any) -> 'Series':
         """Converts shares to asset values | 将持股数量转换为资产值"""
-        x = self.copy()
+        x = self.astype('float64')
         x.values[:] = x.values * self.current().values
         x._unit = 'assets'
         return x
@@ -493,6 +493,8 @@ class Series(pd.Series):
         if (getattr(self, '_name', None) is not None
             and (self._unit == 'share')
             and (self._is_adj == False)
+            and (getattr(self.dtype, 'kind', '') in 'fc')
+            and (pd.Timestamp(trade_dt) != pd.Timestamp(self.name))
         ):
             post_adj = (
                 self.__get_values__(
@@ -545,13 +547,34 @@ class Series(pd.Series):
         return self._unit
 
     def current(self, reindex: bool = True) -> pd.Series:
-        """Retrieves current market prices | 检索当前市场价格"""
+        """Retrieves current market prices | 检索当前市场价格
+
+        Raises
+        ------
+        ValueError
+            If any code of the portfolio is missing from the price data or has
+            a missing/non-positive price on the trade date.
+        -------------------------------------------------------------------
+        如果组合中有代码在行情里不存在, 或当日价格缺失/非正则直接报错.
+        """
         key = self._price_mapping.get(self._state) + ('_adj' if self.is_adj else '')
         x = self.__get_values__(self.portfolio_type, key, self.name)
         if not hasattr(self, '_internal_hash_code_result'):
             self._internal_hash_code_result = x.index.get_indexer(self.index)
         if reindex:
+            missing = self.index[self._internal_hash_code_result < 0]
+            if len(missing):
+                raise ValueError(
+                    f'<WARNING>: {len(missing)} code(s) not found in <{key}> on '
+                    f'{self.name}: {list(missing)[:10]}'
+                )
             x = x.iloc[self._internal_hash_code_result]
+            invalid = x.isna() | (x <= 0)
+            if invalid.any():
+                raise ValueError(
+                    f'<WARNING>: {int(invalid.sum())} code(s) have no valid price '
+                    f'<{key}> on {self.name}: {list(x.index[invalid])[:10]}'
+                )
         return x
 
     def weight(self) -> 'Series':
@@ -614,7 +637,7 @@ class Series(pd.Series):
 
     def enadj(self) -> 'Series':
         """Applies price adjustment factor | 应用价格复权因子"""
-        x = self.copy()
+        x = self.astype('float64')
         if (x.unit == 'share') and not x._is_adj:
             post_adj =  x.__get_values__(
                 x.portfolio_type, config.post_factor, x.name
@@ -628,7 +651,7 @@ class Series(pd.Series):
 
     def unadj(self) -> 'Series':
         """Removes price adjustment factor | 移除价格复权因子"""
-        x = self.copy()
+        x = self.astype('float64')
         if (x.unit == 'share') and x._is_adj:
             post_adj =  x.__get_values__(
                 x.portfolio_type, config.post_factor, x.name

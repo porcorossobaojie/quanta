@@ -5,6 +5,7 @@ Created on Fri Mar 20 11:36:01 2026
 @author: Porco Rosso
 """
 
+import numpy as np
 import pandas as pd
 from typing import Optional, List
 from quanta.libs.utils import lru_cache
@@ -154,9 +155,15 @@ class main:
         enbuy = self.enbuy() if enbuy is None else enbuy
         portfolio_index = hold.index.union(enbuy.index)
         if weight is None:
-            portfolio = pd.f.Series(1, pd.CategoricalIndex(portfolio_index), name=hold.name, state='settle')
+            portfolio = pd.f.Series(1.0, pd.CategoricalIndex(portfolio_index), name=hold.name, state='settle')
         else:
-            portfolio = pd.f.Series(weight.reindex(portfolio_index), state='settle')
+            weight = weight.reindex(portfolio_index)
+            if weight.isna().any():
+                raise ValueError(
+                    f'<WARNING>: {int(weight.isna().sum())} code(s) have no target weight: '
+                    f'{list(weight.index[weight.isna()])[:10]}'
+                )
+            portfolio = pd.f.Series(weight, state='settle')
         portfolio = portfolio.share(self.settle().total_assets() + extra_cash).unadj().round(-2)
         df = pd.concat({'settle':self.settle(), 'hope': portfolio}, axis=1)
         df['signal'] = df['hope'].fillna(0) - df['settle'].fillna(0)
@@ -173,6 +180,11 @@ class main:
     def write(self) -> None:
         """Writes the trade signal to the account pipeline | 将交易信号写入账户管道"""
         df = self.signal()
+        if not np.isfinite(df.to_numpy(dtype='float64')).all():
+            raise ValueError(
+                f'<WARNING>: signal contains NaN/inf value(s) on {df.name}, '
+                'check price/date alignment before writing...'
+            )
         df.index = [i.split('.')[0] for i in df.index]
         self.account.pipeline.write(
             df = df.to_frame().reset_index(), 
