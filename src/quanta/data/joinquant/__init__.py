@@ -27,9 +27,9 @@ def minute() -> None:
     jq.auth(**login_info('account').joinquant)
     _minute_daily()
 
-def check(tables={'astockeodprices', 'astockindicator', 'astockeodderivativeindicator'}, start_date='2014'):
+def check(tables={'astockeodprices', 'astockindicator', 'astockeodderivativeindicator'}, start_date='2014', limit=10):
     from quanta import flow
-    df = flow.astock.listing(limit=1).loc[start_date:].stack()
+    df = flow.astock.listing(limit=limit).loc[start_date:].stack()
     dic = {}
     for i in tables:
         t = pd.db.__read__(table=i).set_index(df.index.names).reindex(df.index)[df]
@@ -37,5 +37,3 @@ def check(tables={'astockeodprices', 'astockindicator', 'astockeodderivativeindi
         dic[i] = t
     x = dict_to_dataclass(dic)
     return x
-    
-    
