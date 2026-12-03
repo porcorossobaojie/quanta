@@ -376,8 +376,8 @@ class main():
     def _astock_listing(self, limit: int = 126) -> pd.DataFrame:
         """
         =======================================================================
-        Calculates A-stock listing status based on listing dates and a minimum
-        listing duration.
+        Calculates A-stock listing status based on listing dates, delisting
+        dates and a minimum listing duration.
 
         Parameters
         ----------
@@ -387,9 +387,10 @@ class main():
         Returns
         -------
         pd.DataFrame
-            Boolean DataFrame indicating listing status.
+            Boolean DataFrame indicating listing status (listed long enough and
+            not yet delisted).
         -----------------------------------------------------------------------
-        根据上市日期和最小上市时长计算 A 股上市状态.
+        根据上市日期, 退市日期和最小上市时长计算 A 股上市状态.
 
         参数
         ----
@@ -399,13 +400,13 @@ class main():
         返回
         ----
         pd.DataFrame
-            指示上市状态的布尔值 DataFrame.
+            指示上市状态的布尔值 DataFrame (已上市满 limit 个交易日且尚未退市).
         -----------------------------------------------------------------------
         """
         if not hasattr(self, '_internal_listing_result'):
-            df = (self([config.listing.astock_listing_date, config.listing.astock_delisting_date]).clip(
-                upper=pd.to_datetime(pd.Timestamp.today().date()))
-                .set_index(config.listing.astock_delisting_date, append=True)[config.listing.astock_listing_date]).unstack(0)
+            today = pd.to_datetime(pd.Timestamp.today().date())
+            info = self([config.listing.astock_listing_date, config.listing.astock_delisting_date]).clip(upper=today)
+            df = info.set_index(config.listing.astock_delisting_date, append=True)[config.listing.astock_listing_date].unstack(0)
             df = df.reindex(pd.date_range(df.index.min(), df.index.max(), freq='d')).bfill().dropna(how='all', axis=1)
             df.index = df.index + pd.Timedelta(meta_table.time_bias)
             df = df.reindex(calendar(df.index[0]).trade_days)
@@ -415,6 +416,11 @@ class main():
             x1 = x.ffill().notnull().cumsum() - 1
             x1 = x.ffill().add(x1, fill_value=0)
             x1 = x1[x1 > 0]
+            # mask out the dates after each stock's delisting date
+            # 用退市日期屏蔽退市后的日期, 避免退市股一直被当作在市
+            delist = info[config.listing.astock_delisting_date].reindex(x1.columns).fillna(today).values[None, :]
+            alive = x1.index.normalize().values[:, None] <= delist
+            x1 = x1.where(alive)
             setattr(self, '_internal_listing_result', x1)
         x = getattr(self, '_internal_listing_result')
         x = x >= limit
