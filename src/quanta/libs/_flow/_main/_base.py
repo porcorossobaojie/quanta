@@ -10,6 +10,7 @@ from functools import lru_cache
 from typing import Optional, Union, List, Dict, Any
 
 from ._connect import main as meta_table
+from . import _finance
 from ....config import settings
 from quanta.libs.utils import calendar
 
@@ -228,7 +229,7 @@ class main():
                     df.columns = df.columns.droplevel(i)
             return df
 
-    def finance(
+    def finance_old(
         self,
         column: Union[str, List[str]],
         quarter_adj: bool = False,
@@ -314,6 +315,40 @@ class main():
         dic = self.__columns_to_tables__(column)
         df = getattr(self, list(dic.keys())[0]).__finance__(list(dic.values())[0][0], quarter_adj, quarter_diff, shift, periods, min_periods, drop_zero)
         return df
+
+    def finance(
+        self,
+        column: str,
+        quarter_adj: int = False,
+        quarter_diff: int = 1,
+        shift: int = 0,
+        periods: int = 1,
+        min_periods: Optional[int] = None,
+        drop_zero: bool = True,
+        missing_policy: str = 'strict',
+    ) -> pd.DataFrame:
+        """Point-in-time statements, available strictly after the disclosure date.
+
+        Use (quarter_adj, quarter_diff) = (3, 1) for quarterly flows, (6, 2)
+        for semiannual flows, or False for levels. Lags count calendar quarters.
+        The full trading calendar is retained. Only source versions present in
+        the data can be reconstructed.
+        -----------------------------------------------------------------------
+        公告次交易日生效，按最新已知报告期对齐。存量不差分；单季设 (3, 1)，
+        半年设 (6, 2)，历史列按自然季度编号。shift 为过期宽限季度数。
+        strict 缺基期时留空，cumulative 回填累计值，legacy 按已知行差分。
+        保留完整交易日历；仅能还原数据源实际保留的公告版本。
+        """
+        if not isinstance(column, str):
+            raise TypeError('finance expects a single field name')
+        mapping = self.__columns_to_tables__(column)
+        if not mapping:
+            raise KeyError(column)
+        table, fields = next(iter(mapping.items()))
+        return _finance.finance(
+            getattr(self, table), fields[0], quarter_adj, quarter_diff,
+            shift, periods, min_periods, drop_zero, missing_policy
+        )
 
     @lru_cache(maxsize=8)
     def multilize(

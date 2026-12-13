@@ -641,7 +641,9 @@ class main(db, type('public_keys', (), config.recommend_settings.key)):
         df = self.__read_from_internal__(column) if isinstance(column, str) else column
         if drop_zero:
             df = df[df != 0]
-        x = self.__finance_periods_merge__(df, periods, quarter_adj, quarter_diff)
+        # Keep extra history until after alignment. | 先补足历史期数，偏移后再截取。
+        history_periods = periods + max(0, int(shift))
+        x = self.__finance_periods_merge__(df, history_periods, quarter_adj, quarter_diff)
         x = x.set_index(self.ann_dt).sort_index()
         x.index = x.index.astype('datetime64[ns]')
         fill_index = pd.MultiIndex.from_product([day_index, x[self.code].unique()], names=[self.trade_dt, self.code])
@@ -669,6 +671,8 @@ class main(db, type('public_keys', (), config.recommend_settings.key)):
         else:
             obj = meta
 
+        if history_periods > periods:
+            obj = obj.iloc[:, :periods].dropna(how='all')
         obj = obj.reset_index('Q').drop('Q', axis=1)
         obj.columns.name = self.report_period
         obj = obj.unstack(self.trade_dt)
@@ -751,7 +755,9 @@ class main(db, type('public_keys', (), config.recommend_settings.key)):
         day_index = self.calendar.calendar_days if day_index is None else day_index
         if drop_zero:
             df = df[df != 0]
-        x = self.__finance_periods_merge__(df, periods, quarter_adj, quarter_diff)
+        # Keep extra history until after alignment. | 先补足历史期数，偏移后再截取。
+        history_periods = periods + max(0, int(shift))
+        x = self.__finance_periods_merge__(df, history_periods, quarter_adj, quarter_diff)
         x = x.set_index(self.ann_dt).sort_index()
         x.index = x.index.astype('datetime64[ns]')
         fill_index = pd.MultiIndex.from_product([day_index, x[self.code].unique()], names=[self.trade_dt, self.code])
@@ -779,6 +785,8 @@ class main(db, type('public_keys', (), config.recommend_settings.key)):
         else:
             obj = meta
 
+        if history_periods > periods:
+            obj = obj.iloc[:, :periods].dropna(how='all')
         obj = obj.reset_index('Q').drop('Q', axis=1)
         obj.columns.name = self.report_period
         obj = obj.unstack(self.trade_dt)
