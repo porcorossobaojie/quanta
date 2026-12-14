@@ -62,8 +62,8 @@ class main():
     ) -> Union[Dict[Any, sm.regression.linear_model.RegressionResultsWrapper], List[sm.regression.linear_model.RegressionResultsWrapper]]:
         return OLS(self._obj, const=const, roll=roll, min_periods=min_periods, dropna=dropna, keys=keys, returns=returns, weight=weight)
 
-    @doc_inherit(neutral)
-    def neutral(
+    @doc_inherit(neutral_old)
+    def neutral_old(
         self,
         const: bool = True,
         neu_axis: int = 1,
@@ -74,7 +74,30 @@ class main():
         dtype: Any = None,
         **key_factors: pd.DataFrame
     ) -> Any:
-        return neutral(self._obj, const=const, neu_axis=neu_axis, periods=periods, w=w, l2=l2, resid=resid, dtype=dtype,**key_factors)
+        return neutral_old(self._obj, const, neu_axis, periods, w, l2, resid, dtype, **key_factors)
+
+    def neutral(
+        self,
+        const: bool = True,
+        neu_axis: int = 1,
+        periods: Optional[int] = None,
+        w: Optional[Union[pd.DataFrame, pd.Series, np.ndarray]] = None,
+        l2: float = 1e-7,
+        resid: bool = True,
+        dtype: Any = None,
+        **key_factors: Union[pd.DataFrame, pd.Series, np.ndarray]
+    ) -> Any:
+        """OLS/WLS with shared vectors and lazy rolling residuals.
+
+        DataFrames align on both axes. Series align to the sample axis;
+        1-D arrays match that axis or are repeated within every window.
+        Nonpositive or nonfinite weights are excluded from fitting.
+        ---------------------------------------------------------------
+        按 neu_axis 回归。Series 按样本标签对齐；一维数组按样本位置或窗口
+        位置共享。非滚动残差直接返回 DataFrame。滚动残差用 .values 展开，
+        .std() 计算原版残差均方根，去均值标准差用 .centered_std()。
+        """
+        return neutral(self._obj, const, neu_axis, periods, w, l2, resid, dtype, **key_factors)
 
     @doc_inherit(expose)
     def expose(

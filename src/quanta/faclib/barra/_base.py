@@ -32,9 +32,9 @@ class main(meta):
     @lru_cache(maxsize=1)
     def non_size(cls) -> pd.DataFrame:
         """Calculate the non-linear size factor (size^3 residual against size) | 计算非线性市值因子 (市值三次方对市值的残差)"""
-        df = cls.size()
-        df = (df ** 3).stats.neutral(me=df, weight=(df ** 0.5)).resid.tools.log().stats.standard()
-        return df
+        size = cls.size()
+        residual = (size ** 3).stats.neutral(me=size, w=np.sqrt(size)).resid
+        return residual.tools.log().stats.standard()
 
     @classmethod
     @lru_cache(maxsize=8)
@@ -47,8 +47,7 @@ class main(meta):
     ) -> pd.DataFrame:
         """
         =======================================================================
-        Vectorized high-performance calculation of beta-related metrics using
-        einsum and array rolling.
+        Estimate rolling alpha, beta and unweighted residual RMS using a shared benchmark.
 
         Parameters
         ----------
@@ -66,7 +65,7 @@ class main(meta):
         pd.DataFrame
             A MultiIndex DataFrame containing alpha, beta, and resid.
         -----------------------------------------------------------------------
-        使用 einsum 和数组滚动进行贝塔相关指标的向量化高性能计算.
+        共享基准收益率，滚动计算 alpha、beta 和未加权残差均方根。
 
         参数
         ----
@@ -87,21 +86,21 @@ class main(meta):
         """
         halflife = periods // 4 if halflife is None else halflife
         ret = getattr(flow, portfolio_type)(cls.trade.returns).astype('float32').f.tradestatus()
-        bench = cls.bench(bench)
-        bench = pd.DataFrame(bench.values.repeat(ret.shape[1]).reshape(-1, ret.shape[1]), index=ret.index, columns=ret.columns)
+        market = cls.bench(bench)
         w = pd.tools.halflife(periods, halflife).astype('float32')
-        beta = ret.stats.neutral(beta=bench, neu_axis=0, w=w, periods=periods)
-        alpha, beta, resid = (
-            beta.params.const,
-            beta.params.beta,
-            pd.DataFrame(
-                beta.resid.std(beta.resid.values),
-                index = beta.resid.index,
-                columns = beta.resid.columns
-            )
-        )
-        df = pd.concat({i: j.f.tradestatus(periods=periods, min_periods=halflife) for i, j in {'alpha': alpha, 'beta': beta, 'resid': resid}.items()}, axis=1)
-        return df
+        fit = ret.stats.neutral(beta=market, neu_axis=0, w=w, periods=periods)
+        # Share the benchmark and reduce residuals without expanding the 3-D panel.
+        # 市场收益率按日期共享，直接统计窗口残差，不展开三维矩阵。
+        errors = fit.resid
+        factors = {
+            'alpha': fit.params.const,
+            'beta': fit.params.beta,
+            'resid': pd.DataFrame(errors.std(), index=errors.index, columns=errors.columns),
+        }
+        return pd.concat({
+            name: values.f.tradestatus(periods=periods, min_periods=halflife)
+            for name, values in factors.items()
+        }, axis=1)
 
     @classmethod
     def beta(
@@ -645,34 +644,25 @@ class main(meta):
         return df
 
     @classmethod
+    def _growth_slope(cls, key: str, periods: int, *, quarter_adj=False, absolute_mean=False) -> pd.DataFrame:
+        """Quarterly trend with Barra's original sample threshold and ridge penalty."""
+        panel = flow.astock.finance(key, shift=4, periods=periods, quarter_adj=quarter_adj)
+        return panel.f.trend(
+            periods, method='slope', normalize='abs_mean' if absolute_mean else 'mean',
+            min_periods=5, l2=1e-7, dtype='float32',
+        )
+
+    @classmethod
     @lru_cache(maxsize=1)
     def asset_growth(cls, periods: int = 20) -> pd.DataFrame:
         """Calculate asset growth. | 计算总资产增长率."""
-        df = flow.astock.finance(cls.finance.total_assets, shift=4, periods=periods)
-        df = df / df.groupby(cls.trade.trade_dt).transform('mean')
-        df = df.unstack(cls.trade.trade_dt).T
-        trend = pd.DataFrame(
-            np.arange(periods).repeat(df.shape[0]).reshape(periods, -1).T,
-            columns = np.arange(periods) - periods + 1,
-            index = df.index)
-        x = df.stats.neutral(fac=trend, dtype='float32', periods=periods, resid=False)
-        x = x.params.fac.iloc[:, -1].unstack(cls.trade.astock_code)
-        return x
+        return cls._growth_slope(cls.finance.total_assets, periods)
 
     @classmethod
     @lru_cache(maxsize=1)
     def invest_growth(cls, periods: int = 20) -> pd.DataFrame:
         """Calculate investment growth. | 计算投资增长率."""
-        df = flow.astock.finance(cls.finance.inv_cost, shift=4, periods=periods)
-        df = df / df.groupby(cls.trade.trade_dt).transform('mean')
-        df = df.unstack(cls.trade.trade_dt).T
-        trend = pd.DataFrame(
-            np.arange(periods).repeat(df.shape[0]).reshape(periods, -1).T,
-            columns = np.arange(periods) - periods + 1,
-            index = df.index)
-        x = df.stats.neutral(fac=trend, dtype='float32', periods=periods, resid=False)
-        x = x.params.fac.iloc[:, -1].unstack(cls.trade.astock_code)
-        return x
+        return cls._growth_slope(cls.finance.inv_cost, periods)
 
     @classmethod
     def ep(cls) -> pd.DataFrame:

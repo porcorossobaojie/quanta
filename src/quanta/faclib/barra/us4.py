@@ -7,10 +7,8 @@ Created on Mon Mar 16 17:23:15 2026
 
 from functools import lru_cache
 from typing import Optional, Union, List
-import numpy as np
 import pandas as pd
 
-from ...libs import _flow as flow
 from ...libs.utils._decorator import doc_inherit
 
 from._base import main as meta
@@ -157,27 +155,10 @@ class main():
     @lru_cache(maxsize=4)
     def growth(cls, periods: int = 20) -> pd.DataFrame:
         """Calculate growth factor | 计算成长因子"""
-        df = flow.astock.finance(cls.finance.net_profit, shift=4, periods=periods, quarter_adj=3)
-        df = df / df.groupby(cls.trade.trade_dt).transform('mean').abs()
-        df = df.unstack(cls.trade.trade_dt).T
-        trend = pd.DataFrame(
-            np.arange(periods).repeat(df.shape[0]).reshape(periods, -1).T,
-            columns = np.arange(periods) - periods + 1,
-            index = df.index)
-        x = df.stats.neutral(fac=trend, dtype='float32', periods=periods, resid=False)
-        net_profit = x.params.fac.iloc[:, -1].unstack(cls.trade.astock_code)
-
-        df = flow.astock.finance(cls.finance.oper_rev, shift=4, periods=periods, quarter_adj=3)
-        df = df / df.groupby(cls.trade.trade_dt).transform('mean').abs()
-        df = df.unstack(cls.trade.trade_dt).T
-        trend = pd.DataFrame(
-            np.arange(periods).repeat(df.shape[0]).reshape(periods, -1).T,
-            columns = np.arange(periods) - periods + 1,
-            index = df.index)
-        x = df.stats.neutral(fac=trend, dtype='float32', periods=periods, resid=False)
-        oper_rev = x.params.fac.iloc[:, -1].unstack(cls.trade.astock_code)
-        x = net_profit * 0.24 + oper_rev * 0.47
-        return x
+        slope = cls._base._growth_slope
+        net_profit = slope(cls.finance.net_profit, periods, quarter_adj=3, absolute_mean=True)
+        oper_rev = slope(cls.finance.oper_rev, periods, quarter_adj=3, absolute_mean=True)
+        return net_profit * 0.24 + oper_rev * 0.47
 
     @classmethod
     @lru_cache(maxsize=4)

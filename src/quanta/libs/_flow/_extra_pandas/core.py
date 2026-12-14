@@ -708,45 +708,45 @@ def port(
     x = df_obj.gen.group().gen.portfolio(ret).loc['2017':]
     return x
 
+def trend_old(df_obj: pd.DataFrame, periods: int = 21) -> pd.DataFrame:
+    """Original rolling time correlation. | 保留旧版时间相关系数计算，供对照。"""
+    clock = np.tile(range(df_obj.shape[0]), (df_obj.shape[1], 1)).T
+    x = pd.DataFrame(clock, index=df_obj.index, columns=df_obj.columns)
+    return df_obj.rolling(periods, min_periods=periods // 4).corr(x)
+
+
 def trend(
     df_obj: pd.DataFrame,
-    periods: int = 21
+    periods: int = 21,
+    *, method: str = 'corr', normalize: Optional[str] = None,
+    min_periods: Optional[int] = None, l2: float = 0.0, dtype=None
 ) -> pd.DataFrame:
-    """
-    ===========================================================================
-    Calculates the rolling correlation between values and a time index to
-    identify trends.
+    """Rolling time correlation (default), or the slope against positions 0..periods-1.
 
-    Parameters
-    ----------
-    df_obj : pd.DataFrame
-        The input data.
-    periods : int
-        The rolling window size. Default is 21.
-
-    Returns
-    -------
-    pd.DataFrame
-        Rolling correlation values indicating trend strength.
+    corr: preserve the original rolling correlation and periods // 4 minimum.
+    slope: fit an intercept, with optional 'mean' or 'abs_mean' normalization.
+    A two-level PIT index must contain one ordered window per date. For a flat
+    index, start after a full window. Missing observations retain their positions.
     ---------------------------------------------------------------------------
-    计算数值与时间索引之间的滚动相关性以识别趋势.
-
-    参数
-    ----
-    df_obj : pd.DataFrame
-        输入数据.
-    periods : int
-        滚动窗口大小. 默认为 21.
-
-    返回
-    ----
-    pd.DataFrame
-        指示趋势强度的滚动相关性值.
-    ---------------------------------------------------------------------------
+    默认返回时间相关系数。method='slope' 返回带截距的趋势斜率，默认至少两条
+    有效观测。普通索引按行滚动，财报双层索引按交易日独立拟合，缺季不压缩。
+    normalize 可选 'mean' 或 'abs_mean'；分母为零返回 NaN。l2 同时惩罚截距和斜率。
+    dtype 控制斜率模式的归一化后精度和输出精度，默认 float64。
     """
-    x = pd.DataFrame(np.tile(range(df_obj.shape[0]), (df_obj.shape[1], 1)).T, index=df_obj.index, columns=df_obj.columns)
-    x = df_obj.rolling(periods, min_periods=periods//4).corr(x)
-    return x
+    if not isinstance(periods, (int, np.integer)) or periods < 1:
+        raise ValueError('periods must be a positive integer')
+    if method == 'slope':
+        from ._trend import slope
+        return slope(df_obj, int(periods), normalize, min_periods, l2, dtype)
+    if method != 'corr':
+        raise ValueError("method must be 'corr' or 'slope'")
+    if normalize is not None or l2 != 0 or dtype is not None:
+        raise ValueError('normalize, l2 and dtype are only supported for slope')
+    minimum = periods // 4 if min_periods is None else min_periods
+    # Share one time vector across columns, without allocating a repeated panel.
+    clock = np.broadcast_to(np.arange(len(df_obj))[:, None], df_obj.shape)
+    x = pd.DataFrame(clock, index=df_obj.index, columns=df_obj.columns, copy=False)
+    return df_obj.rolling(periods, min_periods=minimum).corr(x)
 
 def ic(
     df_obj: pd.DataFrame,

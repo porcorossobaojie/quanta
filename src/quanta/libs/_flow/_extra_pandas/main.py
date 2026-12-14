@@ -96,13 +96,19 @@ class flow_extra():
         x = filtered(listing_limit, drop_st, tradestatus, portfolio_type, periods, min_periods).reindex_like(self._obj).fillna(False)
         return self._obj[x]
 
+    @doc_inherit(trend_old)
+    def trend_old(self, periods: int = 21) -> pd.DataFrame:
+        return trend_old(self._obj, periods)
+
     @doc_inherit(trend)
     def trend(
         self,
-        periods: int = 21
+        periods: int = 21,
+        *, method: str = 'corr', normalize: Optional[str] = None,
+        min_periods: Optional[int] = None, l2: float = 0.0, dtype=None
     ) -> pd.DataFrame:
-        x = trend(self._obj, periods)
-        return x
+        return trend(self._obj, periods, method=method, normalize=normalize,
+                     min_periods=min_periods, l2=l2, dtype=dtype)
 
     @lru_cache(maxsize=2)
     @doc_inherit(index_members)

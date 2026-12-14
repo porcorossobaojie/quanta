@@ -18,7 +18,7 @@ from numba import njit, prange
 from numpy.lib.stride_tricks import sliding_window_view
 from ....libs.utils import dict_to_dataclass
 
-__all__ = ['z', 'standard', 'OLS', 'const', 'neutral', 'expose']
+__all__ = ['z', 'standard', 'OLS', 'const', 'neutral', 'neutral_old', 'expose']
 
 def z(
     df_obj: Union[pd.Series, pd.DataFrame],
@@ -419,7 +419,9 @@ def fast_ols_3d(
                 betas[i] = np.linalg.solve(xTx, xTy)
     return betas
 
-@njit(parallel=True, cache=True, nopython=True, fastmath=True)
+# Keep IEEE NaN checks: fastmath can remove the missing-value filter.
+# 保留 NaN 判断，避免缺失值污染整个残差窗口。
+@njit(parallel=True, cache=True, fastmath=False)
 def fast_std(arr: np.ndarray) -> np.ndarray:
     """
     ===========================================================================
@@ -513,12 +515,16 @@ def fast_wls(
         l2: float
     ) -> np.ndarray:
         """Solves WLS coefficients for a single 2D slice | 求解单个 2D 切片的 WLS 系数"""
-        not_nan = ~np.isnan(data_2d).any(axis=1)
-        m = data_2d[not_nan, :]
+        valid = ~np.isnan(data_2d).any(axis=1)
+        if w is not None:
+            w = w.reshape(-1)
+            valid &= np.isfinite(w) & (w > 0)
+        m = data_2d[valid, :]
         if m.shape[0] > m.shape[1] * 2:
             if w is not None:
-                w = w[not_nan, :] if w.ndim == 2 else w[not_nan][:, np.newaxis]
-                m = m * w
+                # Scale both sides once so the objective is sum(w * residual**2).
+                # 同时缩放因变量和自变量，避免将样本权重平方。
+                m *= np.sqrt(w[valid, None])
             if l2_bool:
                 x = np.linalg.solve(m[:, 1:].T @ m[:, 1:], m[:, 1:].T @ m[:, 0])
             else:
@@ -529,7 +535,7 @@ def fast_wls(
     
     if weights is not None and data_3d.shape[:2] == weights.shape[:2]:
         partial_func = partial(core_func, l2=l2)
-        x = list(map(core_func, data_3d, weights))
+        x = list(map(partial_func, data_3d, weights))
     else:
         partial_func = partial(core_func, w=weights, l2=l2)
         x = list(map(partial_func, data_3d))
@@ -537,6 +543,22 @@ def fast_wls(
     return params
 
 def neutral(
+    df_obj: pd.DataFrame,
+    const: bool = True,
+    neu_axis: int = 1,
+    periods: Optional[int] = None,
+    w: Optional[Union[pd.DataFrame, pd.Series, np.ndarray]] = None,
+    l2: float = 0,
+    resid: bool = False,
+    dtype: Any = None,
+    **key_factors: Union[pd.DataFrame, pd.Series, np.ndarray]
+) -> Any:
+    """Optimized regression; retain the original low-level defaults. | 保留底层函数默认参数。"""
+    from ._neutral import neutral as fit
+    return fit(df_obj, const, neu_axis, periods, w, l2, resid, dtype, **key_factors)
+
+
+def neutral_old(
     df_obj: pd.DataFrame,
     const: bool = True,
     neu_axis: int = 1,
