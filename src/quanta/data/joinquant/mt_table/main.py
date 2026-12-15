@@ -72,10 +72,7 @@ class main(meta):
             ret_key = x.get('returns', None)
         if ret_key is not None:
             ret_key = list(ret_key.keys())[0]
-            try:
-                df[ret_key] = df['close_adj'] / df['preclose_adj'] - 1
-            except Exception:
-                df[ret_key] = df['close'] / df['preclose'] - 1
+            df[ret_key] = self._price_returns(df)
         df = df[df.drop([self.trade_dt, self.code], axis=1, errors='ignore').notnull().any(axis=1)]
         df.columns.name = 'values'
         df.columns = pd.CategoricalIndex(df.columns)

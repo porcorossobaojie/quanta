@@ -1,5 +1,7 @@
 # Generation & Grouping (gen)
 
+[Event windows / 事件驱动窗口：`df.f.event()`](./event.md) — 按事件位置读取历史，支持自定义触发条件和带偏移的窗口统计。
+
 Summary
 -------
     The `gen` submodule provides tools for cross-sectional grouping, ranking, 

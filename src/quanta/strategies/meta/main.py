@@ -10,7 +10,7 @@ import pandas as pd
 from typing import Optional, List
 from quanta.libs.utils import lru_cache
 
-from quanta import faclib
+from quanta import faclib, flow
 #char = settings('trade').strategy_001.BJ_13611823855
 from quanta.trade import account
 
@@ -70,7 +70,10 @@ class main:
         lst = x[x.index.isin(self.ranker().index)]
         sells = lst[self.ranker(lst = lst.index) > (self.account._portfolio_count + self.account._portfolio_range)]
         if high_limit:
-            sells = sells[~sells.f.info('tradestatus').astype('bool') & (sells.f.info('close') < sells.f.info('high_limit'))]
+            sells = sells[
+                ~sells.f.info(flow.config.tradestatus).astype('bool')
+                & (sells.f.info(flow.config.close) < sells.f.info(flow.config.high_limit))
+            ]
         return sells
 
     def hold(self) -> pd.Series:
@@ -88,9 +91,15 @@ class main:
         """Determines buy candidates ranked outside current holdings | 确定当前持仓之外的买入候选"""
         rank = self.ranker().sort_values()
         if high_limit:
-            rank = rank[~rank.f.info('tradestatus').astype('bool') & (rank.f.info('close') < rank.f.info('high_limit'))]
+            rank = rank[
+                ~rank.f.info(flow.config.tradestatus).astype('bool')
+                & (rank.f.info(flow.config.close) < rank.f.info(flow.config.high_limit))
+            ]
         if low_limit:
-            rank = rank[~rank.f.info('tradestatus').astype('bool') & (rank.f.info('close') > rank.f.info('low_limit'))]
+            rank = rank[
+                ~rank.f.info(flow.config.tradestatus).astype('bool')
+                & (rank.f.info(flow.config.close) > rank.f.info(flow.config.low_limit))
+            ]
         rank = rank[rank.index.difference(self.hold().index)].nsmallest(self.account._portfolio_count - self.hold().shape[0])
         return rank
 

@@ -779,8 +779,8 @@ def expose(
 '''
 import quanta
 from quanta import flow
-df_obj = flow.astock('ret')
-key_factors = {'amount':flow.astock('free_turnover')}
+df_obj = flow.astock(flow.config.returns)
+key_factors = {'amount':flow.astock(flow.config.turnover)}
 const: bool = True
 neu_axis: int = 0
 periods: Optional[int] = 252
@@ -790,5 +790,5 @@ resid: bool = True
 w = pd.tools.halflife(252, 63)
 p = periods
 dtype=None
-g1 = df_obj.stats.neutral(amount=flow.astock('free_turnover'), w=w, neu_axis=0, periods=252)
+g1 = df_obj.stats.neutral(amount=flow.astock(flow.config.turnover), w=w, neu_axis=0, periods=252)
 '''

@@ -483,7 +483,7 @@ class main(meta):
     def market_leverage(cls) -> pd.DataFrame:
         """Calculate market leverage. | 计算市场杠杆."""
         mv = flow.astock(cls.finance.val_mv) * 1e8
-        long_liab = flow.astock.finance(cls.finance.long_liab, shift=4, periods=1)
+        long_liab = flow.astock.finance(cls.finance.long_liab, shift=4, periods=1).lag(0)
         x = (mv + long_liab) / long_liab
         return x
 
@@ -492,7 +492,7 @@ class main(meta):
     def book_leverage(cls) -> pd.DataFrame:
         """Calculate book leverage. | 计算账面杠杆."""
         mv = flow.astock(cls.finance.val_mv) * 1e8
-        long_liab = flow.astock.finance(cls.finance.long_liab, shift=4, periods=1)
+        long_liab = flow.astock.finance(cls.finance.long_liab, shift=4, periods=1).lag(0)
         pb = flow.astock(cls.finance.val_mv)
         x = pb ** -1 + (long_liab / mv)
         return x
@@ -501,8 +501,8 @@ class main(meta):
     @lru_cache(maxsize=1)
     def debt_to_asset_ratio(cls) -> pd.DataFrame:
         """Calculate debt to asset ratio. | 计算资产负债率."""
-        liab = flow.astock.finance(cls.finance.total_liab, periods=1, shift=4)
-        asset = flow.astock.finance(cls.finance.total_assets, periods=1, shift=4)
+        liab = flow.astock.finance(cls.finance.total_liab, periods=1, shift=4).lag(0)
+        asset = flow.astock.finance(cls.finance.total_assets, periods=1, shift=4).lag(0)
         x = liab / asset
         return x
 
@@ -550,10 +550,10 @@ class main(meta):
             计算得到的变异.
         -----------------------------------------------------------------------
         """
-        df = flow.astock.finance(key, shift=4, periods=periods, quarter_adj=quarter_adj)
-        df = df / df.groupby(cls.trade.trade_dt).transform('mean').replace(0, np.nan)
-        df = df.groupby(cls.trade.trade_dt).std()
-        return df
+        # Normalize before computing the sample deviation. Preserve zero-mean handling.
+        # 先按当日窗口均值归一化, 再计算样本标准差. 沿用均值为零时置空的口径.
+        window = flow.astock.finance(key, shift=4, periods=periods, quarter_adj=quarter_adj)
+        return window.variation(periods)
 
     @classmethod
     def variation_in_sales(cls, periods: int = 20) -> pd.DataFrame:
@@ -578,16 +578,18 @@ class main(meta):
     def accr_balancesheet(cls) -> pd.DataFrame:
         """Calculate accruals from balance sheet. | 计算资产负债表应计项目."""
         da = pd.concat(
-            {i: flow.astock.finance(i, periods=1, shift=8) for i in
+            {i: flow.astock.finance(i, periods=1, shift=8).lag(0) for i in
              [cls.finance.deprec, cls.finance.inv_depre, cls.finance.inta_amort, cls.finance.long_amort]
              },
             axis=1
         )
         da = da.groupby(cls.trade.astock_code, axis=1).sum(min_count=1).fillna(0).f.tradestatus()
-        ta = flow.astock.finance(cls.finance.total_assets, periods=2, shift=4).swaplevel(-1, 0)
-        tc = flow.astock.finance(cls.finance.cash_and_equity, periods=2, shift=4).swaplevel(-1, 0)
-        x = (ta.loc[0] - ta.loc[-1]) - (tc.loc[0] - tc.loc[-1])
-        x = (x - da) / ta.loc[0]
+        ta = flow.astock.finance(cls.finance.total_assets, periods=2, shift=4)
+        tc = flow.astock.finance(cls.finance.cash_and_equity, periods=2, shift=4)
+        # Compare exact adjacent quarters, not adjacent trading days.
+        # 在财务窗口上取相邻自然季度之差, 中间缺季不向前寻找非空值.
+        x = ta.diff(1) - tc.diff(1)
+        x = (x - da) / ta.lag(0)
         return x
 
     @classmethod
@@ -595,27 +597,40 @@ class main(meta):
     def accr_cashflow(cls) -> pd.DataFrame:
         """Calculate accruals from cash flow | 计算现金流量表应计项目"""
         da = pd.concat(
-            {i: flow.astock.finance(i, periods=1, shift=8) for i in
+            {i: flow.astock.finance(i, periods=1, shift=8).lag(0) for i in
                  [cls.finance.deprec, cls.finance.inv_depre, cls.finance.inta_amort, cls.finance.long_amort]
             },
             axis=1
         )
         da = da.groupby(cls.trade.astock_code, axis=1).sum(min_count=1).fillna(0).f.tradestatus()
-        ni = flow.astock.finance(cls.finance.net_profit, shift=4, periods=1, quarter_adj=3)
-        cfo = flow.astock.finance(cls.finance.oper_cash, shift=4, periods=1, quarter_adj=3)
-        cfi = flow.astock.finance(cls.finance.inv_cash, shift=4, periods=1, quarter_adj=3)
-        ta = flow.astock.finance(cls.finance.total_assets, periods=1, shift=4)
+        ni = flow.astock.finance(cls.finance.net_profit, shift=4, periods=1, quarter_adj=3).lag(0)
+        cfo = flow.astock.finance(cls.finance.oper_cash, shift=4, periods=1, quarter_adj=3).lag(0)
+        cfi = flow.astock.finance(cls.finance.inv_cash, shift=4, periods=1, quarter_adj=3).lag(0)
+        ta = flow.astock.finance(cls.finance.total_assets, periods=1, shift=4).lag(0)
         x = ni - (cfo + cfi) + da
         x = x / ta
         return x
 
     @classmethod
+    def _ttm_sum(cls, key: str) -> pd.DataFrame:
+        """
+        ===========================================================================
+        Sum the four quarterly slots. Match the original groupby.sum() for an
+        empty group without changing the generic event sum's missing-value rule.
+        ---------------------------------------------------------------------------
+        最近四个自然季度求和. 仅在本因子层沿用原分组求和的全空组为零口径,
+        不改变通用事件窗口的缺失值规则.
+        ---------------------------------------------------------------------------
+        """
+        window = flow.astock.finance(key, shift=4, periods=4, quarter_adj=3)
+        return window.sum(4).fillna(0.0)
+
+    @classmethod
     @lru_cache(maxsize=1)
     def asset_turnover(cls) -> pd.DataFrame:
         """Calculate asset turnover. | 计算总资产周转率."""
-        sales = flow.astock.finance(cls.finance.oper_rev, shift=4, periods=4, quarter_adj=3)
-        sales = sales.groupby(cls.trade.trade_dt).sum()
-        assets = flow.astock.finance(cls.finance.total_assets, shift=4, periods=1)
+        sales = cls._ttm_sum(cls.finance.oper_rev)
+        assets = flow.astock.finance(cls.finance.total_assets, shift=4, periods=1).lag(0)
         df = sales / assets
         return df
 
@@ -623,11 +638,9 @@ class main(meta):
     @lru_cache(maxsize=1)
     def gross_profit(cls) -> pd.DataFrame:
         """Calculate gross profit. | 计算毛利润."""
-        sales = flow.astock.finance(cls.finance.oper_rev, shift=4, periods=4, quarter_adj=3)
-        sales = sales.groupby(cls.trade.trade_dt).sum()
-        cost = flow.astock.finance(cls.finance.oper_cost, shift=4, periods=4, quarter_adj=3)
-        cost = cost.groupby(cls.trade.trade_dt).sum()
-        assets = flow.astock.finance(cls.finance.total_assets, shift=4, periods=1)
+        sales = cls._ttm_sum(cls.finance.oper_rev)
+        cost = cls._ttm_sum(cls.finance.oper_cost)
+        assets = flow.astock.finance(cls.finance.total_assets, shift=4, periods=1).lag(0)
         df = (sales - cost) / assets
         return df
 
@@ -645,10 +658,18 @@ class main(meta):
 
     @classmethod
     def _growth_slope(cls, key: str, periods: int, *, quarter_adj=False, absolute_mean=False) -> pd.DataFrame:
-        """Quarterly trend with Barra's original sample threshold and ridge penalty."""
-        panel = flow.astock.finance(key, shift=4, periods=periods, quarter_adj=quarter_adj)
-        return panel.f.trend(
-            periods, method='slope', normalize='abs_mean' if absolute_mean else 'mean',
+        """
+        ===========================================================================
+        Estimate a normalized quarterly slope with the original Barra settings.
+        Fit once per snapshot or expiry, retaining missing quarter positions.
+        ---------------------------------------------------------------------------
+        按快照和过期区间拟合标准化季度趋势. 保留缺季位置、五个有效观测门槛、
+        截距与斜率的岭惩罚, 以及归一化后转 float32 的计算顺序.
+        ---------------------------------------------------------------------------
+        """
+        window = flow.astock.finance(key, shift=4, periods=periods, quarter_adj=quarter_adj)
+        return window.slope(
+            periods, normalize='abs_mean' if absolute_mean else 'mean',
             min_periods=5, l2=1e-7, dtype='float32',
         )
 
@@ -679,7 +700,7 @@ class main(meta):
     @classmethod
     def ex_ep(cls) -> pd.DataFrame:
         """Calculate expert profit. | 计算预期收益率."""
-        df = flow.astock.finance(cls.finance.expert_profit, shift=2).fillna(0).f.tradestatus()
+        df = flow.astock.finance(cls.finance.expert_profit, shift=2).lag(0).fillna(0).f.tradestatus()
         mv = flow.astock(cls.finance.val_mv) * 1e8
         df = df / mv
         return df
@@ -687,14 +708,14 @@ class main(meta):
     @classmethod
     @lru_cache(maxsize=1)
     def enterprise(cls) -> pd.DataFrame:
-        """Calculate enterprise factor. | 计算企业因子."""
-        profit = flow.astock.finance(cls.finance.net_profit, shift=4, periods=4, quarter_adj=3).groupby(cls.trade.trade_dt).sum()
-        finance_cost = flow.astock.finance(cls.finance.interest_cost, shift=4, periods=4, quarter_adj=3).groupby(cls.trade.trade_dt).sum()
-        tax = flow.astock.finance(cls.finance.income_tax, shift=4, periods=4, quarter_adj=3).groupby(cls.trade.trade_dt).sum()
+        """Compute EBIT relative to enterprise value. | 计算息税前利润与企业价值之比."""
+        profit = cls._ttm_sum(cls.finance.net_profit)
+        finance_cost = cls._ttm_sum(cls.finance.interest_cost)
+        tax = cls._ttm_sum(cls.finance.income_tax)
         ebit = profit + finance_cost + tax
         mv = flow.astock(cls.finance.val_mv)
-        tc = flow.astock.finance(cls.finance.cash_and_equity, shift=4, periods=1)
-        tl = flow.astock.finance(cls.finance.total_liab, shift=4, periods=1)
+        tc = flow.astock.finance(cls.finance.cash_and_equity, shift=4, periods=1).lag(0)
+        tl = flow.astock.finance(cls.finance.total_liab, shift=4, periods=1).lag(0)
         ev = mv + tl - tc
         df = (ebit / ev).f.tradestatus()
         return df

@@ -229,93 +229,6 @@ class main():
                     df.columns = df.columns.droplevel(i)
             return df
 
-    def finance_old(
-        self,
-        column: Union[str, List[str]],
-        quarter_adj: bool = False,
-        quarter_diff: int = 1,
-        shift: int = 0,
-        periods: int = 1,
-        min_periods: Optional[int] = None,
-        drop_zero: bool = True,
-    ) -> pd.DataFrame:
-        """
-        =======================================================================
-        Accesses financial statement data with specialized adjustments for
-        reporting periods and cumulative-to-single-quarter conversion.
-
-        Parameters
-        ----------
-        column : Union[str, List[str]]
-            Financial column(s) to fetch.
-        quarter_adj : Union[bool, int]
-            If not False, an integer representing the starting month of the
-            natural year's reports. This handles Year-to-Date (YTD) cumulative
-            data and converts it into single-quarter values (e.g., operating
-            profit). Default is False.
-        quarter_diff : int
-            The number of quarters used for differencing when `quarter_adj` is
-            active. This controls the lag for calculating single-quarter increments:
-                1. Standard quarterly: quarter_adj=3, quarter_diff=1
-                2. Semi-annual only: quarter_adj=6, quarter_diff=2
-            Default is 1.
-        shift : int
-            Periods to shift the data. Default is 0.
-        periods : int
-            Number of historical reports to look back from the current time
-            point. Default is 1.
-        min_periods : Optional[int]
-            Minimum number of periods required for the rolling window.
-            Default is None.
-        drop_zero : bool
-            Whether to treat zero values as NaNs. This is particularly useful
-            when `quarter_adj=6, quarter_diff=2`, as some financial reports use
-            0 to fill periods without provided data. Default is True.
-
-        Returns
-        -------
-        pd.DataFrame
-            The processed financial data.
-        -----------------------------------------------------------------------
-        访问具有特定报告期调整的财务报表数据.
-
-        参数
-        ----
-        column : Union[str, List[str]]
-            要获取的财务列.
-        quarter_adj : bool
-            是否按报告季度调整数据. 默认为 False,若非False,需给出int,代表自然年的起
-            始季报的月份.
-            季度调整意味着源数据是按自然年的季报累加的,希望通过这个参数把数据转化成单
-            季度的值(e.g, opera porfit).
-        quarter_diff : int
-            用于计算的季度差. 默认为 1.
-            当quanta_adj非False时,这个参数才有意义.
-            通过这个参数,来控制从累加差分获得的单季度的差分对应期数,因为在财报中会有
-            不同的更新方式:
-                1. 按季报更新数据,通常: quanter_adj = 3, quarter_diff = 1
-                2. 按半年报更新数据,则: quanter_adj = 6, quanter_diff = 2
-        shift : int
-            数据位移周期. 默认为 0.
-        periods : int
-            以当前时间节点,往前取n期的财报数据, 默认为 1.
-        min_periods : Optional[int]
-            滚动窗口的最小周期. 默认为 None.
-        drop_zero : bool
-            是否将零值视为 NaN. 默认为 True.
-            这里主要是配合 quanter_adj = 6, quanter_diff = 2的情况,有些财报中会用0
-            对这期报告中不提供的数据进行填充
-
-        返回
-        ----
-        pd.DataFrame
-            处理后的财务数据.
-        -----------------------------------------------------------------------
-        """
-        dic = self.__columns_to_tables__(column)
-        df = getattr(self, list(dic.keys())[0]).__finance__(list(dic.values())[0][0], quarter_adj, quarter_diff, shift, periods, min_periods, drop_zero)
-        return df
-
     def finance(
         self,
         column: str,
@@ -326,19 +239,77 @@ class main():
         min_periods: Optional[int] = None,
         drop_zero: bool = True,
         missing_policy: str = 'strict',
-    ) -> pd.DataFrame:
-        """Point-in-time statements, available strictly after the disclosure date.
-
-        Use (quarter_adj, quarter_diff) = (3, 1) for quarterly flows, (6, 2)
-        for semiannual flows, or False for levels. Lags count calendar quarters.
-        The full trading calendar is retained. Only source versions present in
-        the data can be reconstructed.
-        -----------------------------------------------------------------------
-        公告次交易日生效，按最新已知报告期对齐。存量不差分；单季设 (3, 1)，
-        半年设 (6, 2)，历史列按自然季度编号。shift 为过期宽限季度数。
-        strict 缺基期时留空，cumulative 回填累计值，legacy 按已知行差分。
-        保留完整交易日历；仅能还原数据源实际保留的公告版本。
+    ) -> _finance.event_window:
         """
+        =======================================================================
+        Reconstruct a financial field as known on each trading day. Each
+        disclosure takes effect on the first trading day after its date.
+        Only versions retained by the source can be reconstructed.
+
+        Parameters
+        ----------
+        column : str
+            Single field name, e.g. 'income-net_profit'.
+        quarter_adj : bool or int, default False
+            Keep levels with False or 0. For cumulative flows specify the
+            first period's end month (3, 6 or 12). True means 3.
+        quarter_diff : int, default 1
+            Positive lag for differencing. Use (quarter_adj, quarter_diff)
+            of (3, 1) for quarterly flows or (6, 2) for half-year flows.
+        shift : int, default 0
+            Quarters to delay expiry. Negative values advance expiry.
+        periods : int, default 1
+            Number of calendar quarters to retain, including gaps.
+        min_periods : int, optional
+            Minimum valid values in the full window. None or 0 disables
+            this check. Statistics still require at least one value.
+        drop_zero : bool, default True
+            Treat raw zeros as missing, or discard those events in legacy mode.
+        missing_policy : str, default 'strict'
+            If the base is missing, 'strict' returns NaN and 'cumulative'
+            keeps the current total. 'legacy' counts disclosed rows within
+            the year instead of calendar quarters.
+
+        Returns
+        -------
+        event_window
+            lag(0) selects the latest slot on each trading day, even when
+            empty. to_frame() expands the full panel on demand.
+        -----------------------------------------------------------------------
+        按交易日还原当时可见的财务字段. 公告在公告日之后的首个交易日生效.
+        仅能还原数据源实际保留的公告版本.
+
+        参数
+        ----
+        column : str
+            单个字段名, 如 'income-net_profit'.
+        quarter_adj : bool 或 int, 默认 False
+            False 或 0 保留存量原值. 累计流量指定年内首个统计期的结束月份
+            (3, 6 或 12), True 等同于 3.
+        quarter_diff : int, 默认 1
+            正整数差分间距. (quarter_adj, quarter_diff) 取 (3, 1) 算单季流量,
+            取 (6, 2) 算半年流量.
+        shift : int, 默认 0
+            延后过期的季度数, 负数表示提前过期.
+        periods : int, 默认 1
+            保留的自然季度数, 缺季也占位置.
+        min_periods : int, 可选
+            完整窗口所需的最少有效值数. None 或 0 关闭此检查,
+            统计运算仍至少需要一个有效值.
+        drop_zero : bool, 默认 True
+            将原始零值视为缺失, legacy 模式下则删除对应事件.
+        missing_policy : str, 默认 'strict'
+            缺基期时 'strict' 返回 NaN, 'cumulative' 保留本期累计值.
+            'legacy' 按年内已披露记录数而非自然季度数确定差分间距.
+
+        返回
+        ----
+        event_window
+            lag(0) 取每个交易日的最新位置, 即使该位置为空.
+            to_frame() 按需展开完整面板.
+        -----------------------------------------------------------------------
+        """
+        # Resolve the field before replaying disclosures. | 先定位字段所属表, 再回放公告.
         if not isinstance(column, str):
             raise TypeError('finance expects a single field name')
         mapping = self.__columns_to_tables__(column)

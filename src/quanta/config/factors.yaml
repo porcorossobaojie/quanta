@@ -8,7 +8,14 @@ finance_keys:
     long_liab: 'total_non_current_liability'
 
     oper_rev: 'income-operating_revenue'
-    oper_cost: 'total_operating_cost'
+    oper_cost: 'total_operating_cost' # 营业总成本, 保留原有字段映射
+    operating_cost: 'operating_cost' # 营业成本, 不含其他营业费用
+    oper_profit: 'income-operating_profit'
+    total_profit: 'income-total_profit'
+    parent_profit: 'income-np_parent_company_owners'
+    parent_equity: 'balance-equities_parent_company_owners'
+    current_liab: 'total_current_liability'
+    rd_expenses: 'rd_expenses'
     interest_cost: 'interest_cost_fin' # 利息支出
 
     net_profit: 'income-net_profit'

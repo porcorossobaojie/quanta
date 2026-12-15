@@ -1,40 +1,42 @@
 # `flow.astock.finance()`：从财报公告到日频因子输入
 
-`finance()` 回答的是：**在某个交易日，对某只股票，当时已经公开的财报能算出哪些季度的值？** 它一次读取一个字段，按照公告生效的先后顺序重建财报，再把结果展开到交易日历。这个口径称为时点可得（Point-in-Time，PIT）。
+`finance()` 回答的是：**在某个交易日，对某只股票，当时已经公开的财报能算出哪些季度的值？** 它一次读取一个字段，按照公告生效的先后顺序重建财报，先保存公告快照，调用统计方法时才把结果映射到交易日历。这个口径称为时点可得（Point-in-Time，PIT）。
 
 例如，一家公司先公布一季报，后补发上一年的年报。一季报生效时，上一年第四季度的位置应当留空；年报生效后，只补历史位置，最新报告期仍是一季度。即使今天的数据库里两份财报都齐全，回测也不应提前看到那份年报。
 
 - **使用函数**：[调用与返回值](#调用与返回值) · [参数与财报口径](#参数与财报口径)
 - **理解计算**：[用六次公告走一遍](#用六次公告走一遍) · [源码执行顺序](#源码执行顺序) · [窗口如何过期](#窗口如何过期)
 - **核对结果**：[常见问题与验证](#常见问题与验证)
-- **代码入口**：[公开接口](./_base.py#L319-L351) · [计算引擎](./_finance.py#L141-L190) · [旧版对照接口](./_base.py#L232-L317)
+- **代码入口**：[公开接口](./_base.py#L232-L322) · [计算引擎](./_finance.py#L322-L424) · [旧版对照接口](../../../../../tests/finance_reference.py#L18)
 
 ## 调用与返回值
+
+`flow.astock.finance()` 与 [df.f.event()](../../_pandas/gen/event.md) 返回同一个 [event_window](../../_pandas/gen/_event.py) 类型。区别在于数据源：普通事件按变化或布尔条件触发，财务事件按公告更新自然季度快照。`shift`、`quarter_adj`、`quarter_diff`、`missing_policy` 和 `drop_zero` 只传给财务入口。
 
 ```python
 from quanta import flow
 
-profit = flow.astock.finance(
-    'income-net_profit',
-    quarter_adj=3,
-    quarter_diff=1,
-    shift=2,
-    periods=4,
-    min_periods=None,
-    drop_zero=True,
-    missing_policy='strict',
-)
+profit = flow.astock.finance('income-net_profit', periods=9, shift=4, quarter_adj=3)
+current = profit.lag(0)              # 位置 0，不跳过空季度
+last_year = profit.lag(4)            # 去年同期
+change = profit.diff(4)              # 只比较两个端点
+past_mean = profit.mean(4, offset=1) # 不含当期的前四个季度位置
+slope = profit.trend(5, method='slope')
 
-# 查看某只股票每天能看到的四个季度位置，由旧至新排列。
-history = profit['000001.XSHE'].unstack(level=-1)
-print(history.tail())
-
-# 横截面：取所有股票每天的第 0 个位置。
-current = profit.xs(0, level=-1)
-
-# 只有四个季度都有效时才计算最近四季合计，避免将缺失项当作 0。
-ttm = profit.groupby(level=0).sum(min_count=4)
+ttm = profit.sum(4)                  # 默认至少一个有效值
+previous = profit.sum(4, offset=4)
+complete_ttm = ttm.where(profit.count(4) == 4)
 ```
+
+**迁移旧调用：** 单期需要 DataFrame 时追加 `.lag(0)`；需要和此次改造前相同的 PIT 面板时追加 `.to_frame()`。早期的 `finance_old()` 已移到测试目录，不再作为生产接口导出。对象不自动代理 DataFrame 方法，两个窗口也不直接做四则运算。先取出所需日期面板再相除，例如 `profit.lag(0) / assets.lag(0)`。
+
+```python
+panel = profit.to_frame()             # 保留空行；可选 dropna=True
+history = panel['000001.XSHE'].unstack(level=-1)
+cube = profit.values                 # (交易日, 股票, 季度)，最后一维从旧到新
+```
+
+日常使用优先选 `lag` 和统计函数；上面两行完整展开示例分别分配内存，不会缓存整个面板。`to_frame()` 默认返回：
 
 | `periods` | 行索引 | 列 | 形状 |
 |---|---|---|---|
@@ -57,6 +59,8 @@ ttm = profit.groupby(level=0).sum(min_count=4)
 | `min_periods` | `None` | 对最终窗口要求的最少非空数。`None` 或 `0` 不限制；大于 `periods` 时全部为空。 |
 | `drop_zero` | `True` | 默认将原始零值按缺失处理。若零有经济含义，传 `False`。差分算出的零不会再次被过滤。 |
 | `missing_policy` | `'strict'` | 差分基期不足时的处理方式，见下表。 |
+
+`min_periods` 先作用于完整财务窗口，未达标时视为整行缺失。`lag`、`diff`、`pct_change` 随后按位置取值；`count` 统计指定区间的非空数，整行缺失时为 0。`mean`、`sum`、`std`、`min`、`max`、`trend` 还要求所选子窗口至少有 `max(1, min_periods or 0)` 个有效值。`std` 默认 `ddof=1`。趋势对保留原间距的季度序号回归，缺季不会被压缩。只想对某一段单独要求完整性时，用上例的 `count` 条件。
 
 ### 如何选择季度参数
 
@@ -94,7 +98,7 @@ half_year = flow.astock.finance(
 
 `legacy` 不按 `quarter_adj` 筛除季度，而是按年内已见记录差分。若 Q2 有公告但值为 `NaN`，这条记录仍占一个位置，此时 `legacy` 返回 60。`drop_zero=True` 时，`legacy` 删除零值事件，其他两种策略保留该事件并把零改成 `NaN`。保留事件意味着最新报告期仍可向前推进。
 
-`missing_policy='legacy'` 只改变部分计算规则，仍然遵循 PIT 生效时间。要复现旧引擎，请调用 `flow.astock.finance_old()`。
+`missing_policy='legacy'` 只改变部分计算规则，仍然遵循 PIT 生效时间。要对照早期算法，在测试脚本中按 [基准示例](../../../../../tests/benchmark_finance.py) 调用 `legacy.finance_old(flow.astock, key, **options)`。生产代码不依赖测试模块。
 
 ## 用六次公告走一遍
 
@@ -142,24 +146,25 @@ half_year = flow.astock.finance(
 flow.astock.finance(column, ...)
   └─ _finance.finance(table, column, ...)
       ├─ table.__read_from_internal__()       读取原始字段
-      ├─ _prepare_events()                    定位生效交易日、编码并排序
-      ├─ 按 (股票, 生效交易日) 分组得到 ends
+      ├─ _prepare_events()                    按字段读取本次值，复用公告索引
+      │   └─ _plan_events()                   首次排序，按 (股票, 生效交易日) 生成批次与分组边界
       ├─ _build_report_state()                更新状态，生成每批公告的快照
       │   ├─ _period_value()                  自然季度差分
       │   └─ _legacy_value()                  仅旧口径使用的行差分
-      ├─ 计算每份快照的 [start, stop)
-      ├─ _write_windows()                     按偏移区间写入日频矩阵
-      └─ reshape + 转置 + DataFrame           构造交易日和相对季度索引
+      └─ event_window + _finance_source       仅保存快照和生效、过期信息
+          ├─ lag / mean / ...                 每段只算一次，写入二维结果
+          └─ values / to_frame                按需完整展开
 ```
 
 ### 1. 读取字段并确定哪一天可以使用
 
-[公开接口](./_base.py#L319-L351) 通过 `__columns_to_tables__()` 定位表和字段。[主函数](./_finance.py#L141-L172) 校验参数，截取 `table.start_date` 起的交易日历，并读取带股票、公告日期和报告期索引的原始序列。交易日必须按时间递增，同一天只能有一个交易日位置。
+[公开接口](./_base.py#L232-L322) 通过 `__columns_to_tables__()` 定位表和字段。[主函数](./_finance.py#L322-L419) 校验参数，截取 `table.start_date` 起的交易日历，并读取带股票、公告日期和报告期索引的原始序列。交易日必须按时间递增，同一天只能有一个交易日位置。
 
-[事件准备](./_finance.py#L9-L34) 用二分查找定位生效日：
+[事件准备](./_finance.py#L31-L56) 用二分查找定位生效日：
 
 ```python
-starts = days.normalize().searchsorted(announced.normalize(), side='right')
+effective = days.normalize().searchsorted(announced.normalize(), side='right')
+starts = effective[a[rows]]
 ```
 
 先去掉时分秒，再选**严格晚于公告日期**的第一个交易日。因此周五的公告在下一个交易日生效；遇到节假日按实际交易日历顺延。公告时间戳是凌晨还是收盘，不影响当日是否可见。这里的 `starts` 是数组下标，不是日期。
@@ -168,11 +173,15 @@ starts = days.normalize().searchsorted(announced.normalize(), side='right')
 
 ### 2. 编码、排序与分批
 
-- `columns` 保存输出股票代码，`stocks` 是每个事件对应的整数列号。
-- `quarters = reports[rows].to_period('Q').asi8` 将报告期转为连续季度编号。2023Q4 为 215，2024Q1 为 216，因此减一就能定位上一自然季度。
-- `np.lexsort((announced.asi8[rows], ids))` 先按股票、再按实际公告时间排序。**报告期决定写到哪里，公告时间决定何时写入。**
+同一张财务表里的净利润和营业利润往往共用一套公告索引。[_prepare_events](./_finance.py#L70-L98) 在每张表上只保留最近一份索引计划：**复用公告的排列方式，不复用财务值、财报快照或结果表**。每次都重新读取当前字段，按 `plan.rows` 取值，避免处理零值时修改源数据。
 
-[分批逻辑](./_finance.py#L173-L182) 把同一只股票、同一生效交易日的公告合成一批。例如：
+- 原始 MultiIndex 对象、索引名称、有效交易日历或报告期筛选规则改变后，重新生成计划。普通存量和按季差分都保留所有自然季度，可以共用计划；半年、全年另行筛选。
+- `legacy` 且 `drop_zero=True` 时，零值所在行直接退出事件流。不同字段的零值位置可能不同，此路径绕过计划缓存。
+- 公告日期的二分定位和报告日期的季度转换先在索引的唯一值上做，再按 `codes` 映射回每条记录。`columns` 保存输出股票代码，`stocks` 是每个事件对应的整数列号。
+- `quarters = reports.to_period('Q').asi8[r[rows]]` 将报告期转为连续季度编号。2023Q4 为 215，2024Q1 为 216，因此减一就能定位上一自然季度。
+- `np.lexsort((announced.asi8[a[rows]], ids))` 先按股票、再按实际公告时间排序。**报告期决定写到哪里，公告时间决定何时写入。**
+
+[分批逻辑](./_finance.py#L57-L67) 把同一只股票、同一生效交易日的公告合成一批。例如：
 
 ```text
 stocks = [0,  0,   0,   0,   0,   1]
@@ -184,7 +193,7 @@ ends   = [1,  2,   4,   5,   6]
 
 ### 3. 更新财报状态与差分缓存
 
-[状态引擎](./_finance.py#L62-L110) 依次处理每只股票。`base` 是所有有效事件中最早的季度编号，仅用于压缩数组下标。每次切换股票时清空上一只股票的状态。
+[状态引擎](./_finance.py#L140-L196) 依次处理每只股票。`base` 是所有有效事件中最早的季度编号，仅用于压缩数组下标。每次切换股票时清空上一只股票的状态。
 
 ```python
 pos = quarters[event] - base
@@ -201,30 +210,30 @@ latest[batch] = newest + base
 | `latest[batch]` | 当前已披露的最大报告期编号 | 旧财报迟报时不让窗口倒退 |
 | `snapshots[batch, lag]` | 该批公告生效后的相对季度值 | 后续修订不会回写已经复制出的旧快照 |
 
-[自然季度差分](./_finance.py#L50-L59) 先判断是否为年内首个统计周期，是则取原值；否则查同年 `pos - quarter_diff`，基期可用时做减法，不跨年。基期缺失时由 `missing_policy` 决定结果。
+[自然季度差分](./_finance.py#L121-L137) 先判断是否为年内首个统计周期，是则取原值；否则查同年 `pos - quarter_diff`，基期可用时做减法，不跨年。基期缺失时由 `missing_policy` 决定结果。
 
-**为什么只需增量更新？** 当原始累计值 `q` 改变时，只有 `q` 自身和以它为基期的 `q + quarter_diff` 可能受影响。先把同批公告全部入账，再更新这些位置即可。`legacy` 例外：插入一条迟报可能改变多期的行距，所以按[已见行](./_finance.py#L37-L47)重算当前窗口。
+**为什么只需增量更新？** 当原始累计值 `q` 改变时，只有 `q` 自身和以它为基期的 `q + quarter_diff` 可能受影响。先把同批公告全部入账，再更新这些位置即可。`legacy` 例外：插入一条迟报可能改变多期的行距，所以按[已见行](./_finance.py#L101-L118)重算当前窗口。
 
 ### 4. 从状态生成事件快照
 
 ```python
-width = periods + max(0, int(shift))
+width = periods
 snapshots[batch, lag] = adjusted[newest - lag]
 ```
 
 快照内部从新到旧，返回表则从旧到新。例如 2024-08-21：
 
 ```text
-内部快照，width=6：      [200, 150, 120, 120, NaN, NaN]
+内部快照，width=4：      [200, 150, 120, 120]
 返回窗口，periods=4：   [120, 120, 150, 200]  # offset=0
 相对位置：                -3   -2   -1    0
 ```
 
-`width` 是内部预留宽度，不是返回的列数，也不是数据库查询起点。当前实现的 `offset` 总是非负，偏移只会把值移向更旧的位置，预留的额外历史值不会被移到更近的季度。
+原实现为正的 `shift` 多分配了 `shift` 个位置。由于 `offset >= 0`，展开时最多只会读 `periods` 个位置，因此新版快照只保存 `periods` 期。`shift` 仍用于计算过期时间，不截断底层历史状态和差分基期。
 
 ## 窗口如何过期
 
-[日频展开](./_finance.py#L113-L138) 有两个独立的时间边界：**收到新公告时换快照；没有新公告时，也可能因跨季度而改变偏移。**
+[日频展开](../../_pandas/gen/_event_stats.py#L412) 有两个独立的时间边界：**收到新公告时换快照；没有新公告时，也可能因跨季度而改变偏移。**
 
 同一股票的下一批生效位置是本批的 `stop`，最后一批的 `stop` 是交易日历长度。区间 `[start, stop)` 包含起点，不包含终点。区间内按下式确定财报应放在哪里，所有时间变量都用季度整数编号：
 
@@ -244,7 +253,7 @@ size = periods - offset
 | 2025Q4 | 3 | 190 | — | — | — |
 | 2026Q1 起 | 4 或更大 | — | — | — | — |
 
-因此 `shift=2` **不是**等两季才让财报生效，也不是直接取两期以前的数据。要读取前两季的位置，可在 `periods >= 3` 时用 `profit.xs(-2, level=-1)`。
+因此 `shift=2` **不是**等两季才让财报生效，也不是直接取两期以前的数据。要读取前两季的位置，可在 `periods >= 3` 时用 `window.lag(2)`，无需展开面板。
 
 ### 最终窗口与 `min_periods`
 
@@ -254,15 +263,31 @@ size = periods - offset
 
 ### 写入和返回
 
-输出先预填 `NaN`，形状为 `(股票数, 交易日数, periods)`。在快照与偏移均不变的区间内，最内层只复制有效范围，不再逐日计算偏移、逐元素判断是否越界：
+与 [df.f.event()](../../_pandas/gen/event.md) 共用 [group_bounds、interval_stop](../../_pandas/gen/_event_stats.py)：前者定位每只股票的事件范围，后者确定下一事件前的生效区间。PIT 仍按公告重建自然季度状态，不能把修订当作新的一期，也不会因为两个季度的金额相同而跳过公告。
+
+普通查询只分配 `(股票数, 交易日数, 1)`，按公告和过期边界切分区间。`_aggregate` 将请求的 `[offset, offset + count)` 位置映射到仍可见的快照部分，按从旧到新顺序交给 [共享统计内核](../../_pandas/gen/_event_stats.py)。仅显式完整展开时，内部输出形状才为 `(股票数, 交易日数, periods)`。新版按股票并行写入，每只股票的全部位置由同一个线程负责。首份公告之前、过期后及有效期数不足的区间直接写 `NaN`（`count` 写零），无需先把整张结果表填空再覆盖。单期查询直接填充连续区间，多期查询按以下方式写入：
 
 ```python
 for d in range(day, stop):
     for lag in range(size):
         output[stock, d, size - 1 - lag] = snapshots[i, lag]
+    for lag in range(size, periods):
+        output[stock, d, lag] = np.nan
 ```
 
-最后[合并日期和季度维度并转置](./_finance.py#L183-L190)。以 5,538 只股票、3,147 个交易日、4 期为例：`(5538, 3147, 4) → (5538, 12588) → (12588, 5538)`。事件驱动减少了重复计算，但最终仍是稠密矩阵。仅 `float64` 输出约占 `股票数 × 交易日数 × periods × 8` 字节；20 期时约 2.60 GiB，另需原始数据和快照空间。
+`to_frame()` 最后[合并日期和季度维度并转置](../../_pandas/gen/_event.py)。以 5,538 只股票、3,147 个交易日、4 期为例：`(5538, 3147, 4) → (5538, 12588) → (12588, 5538)`。事件驱动减少了重复计算，但最终仍是稠密矩阵。仅 `float64` 输出约占 `股票数 × 交易日数 × periods × 8` 字节；20 期时约 2.60 GiB，另需原始数据和快照空间。
+
+## Barra 不再按日展开面板
+
+[Barra 公式](../../../faclib/barra/_base.py) 中保留了三种不同口径：
+
+| 原面板运算 | 直接对事件窗口计算 |
+|---|---|
+| `panel.groupby(date).sum()` | `window.sum(4).fillna(0.0)`，仅此处沿用空组为零 |
+| `(panel / panel.groupby(date).transform('mean').replace(0, np.nan)).groupby(date).std()` | `window.variation(periods)`，先归一化再算样本标准差 |
+| `panel.f.trend(periods, method='slope', normalize=mode, min_periods=5, l2=1e-7, dtype='float32')` | `window.slope(periods, normalize=mode, min_periods=5, l2=1e-7, dtype='float32')` |
+
+资产和投资增长使用 `mode='mean'`；收入和利润增长使用 `mode='abs_mean'`。斜率与普通面板共享[拟合内核](../../_pandas/gen/_window_fit.py)，但只在公告或过期改变窗口时计算一次。`shift`、公告日期、季度差分等仍在财务源处理。
 
 ## 常见问题与验证
 

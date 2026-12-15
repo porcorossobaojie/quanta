@@ -96,6 +96,58 @@ class flow_extra():
         x = filtered(listing_limit, drop_st, tradestatus, portfolio_type, periods, min_periods).reindex_like(self._obj).fillna(False)
         return self._obj[x]
 
+    def event(self, periods: int, *, mask: Optional[pd.DataFrame] = None,
+              threshold: float = 0.0, min_periods: int = 1):
+        """
+        =======================================================================
+        Track events independently by column and carry each result forward
+        until the next event. Only finite values can trigger events.
+
+        Parameters
+        ----------
+        periods : int
+            Maximum number of events to retain, including the latest one.
+        mask : pd.DataFrame, optional
+            Boolean triggers aligned by row and column labels. Missing flags
+            are False. Leave threshold at zero when supplying a mask.
+        threshold : float, default 0.0
+            Without a mask, the absolute row difference must exceed this
+            nonnegative cutoff. Use the value itself if the difference is NaN.
+        min_periods : int, default 1
+            Minimum observations for rolling statistics, from 1 to periods.
+
+        Returns
+        -------
+        event_window
+            lag(0) selects the latest event. With at least five slots,
+            mean(4, offset=1) averages the preceding four events.
+        -----------------------------------------------------------------------
+        各列独立识别事件, 将结果沿用到下次事件发生前. 只有有限值可触发事件.
+
+        参数
+        ----
+        periods : int
+            窗口最多保留的事件数, 包含最新一次事件.
+        mask : pd.DataFrame, 可选
+            按行列标签对齐的布尔触发条件, 缺失标记视为 False.
+            传入时 threshold 须为零.
+        threshold : float, 默认 0.0
+            未传 mask 时, 相邻行差值的绝对值须严格大于该非负阈值.
+            差值缺失时用当前值的绝对值比较.
+        min_periods : int, 默认 1
+            滚动统计所需的最少观测数, 取值范围为 1 到 periods.
+
+        返回
+        ----
+        event_window
+            lag(0) 取最新事件值. 窗口至少有五个位置时,
+            mean(4, offset=1) 计算此前四次事件的均值.
+        -----------------------------------------------------------------------
+        """
+        # Load the window implementation on demand. | 调用时再加载事件窗口实现.
+        from ..._pandas.gen._event import event_window
+        return event_window(self._obj, periods, mask=mask, threshold=threshold, min_periods=min_periods)
+
     @doc_inherit(trend_old)
     def trend_old(self, periods: int = 21) -> pd.DataFrame:
         return trend_old(self._obj, periods)

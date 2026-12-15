@@ -18,11 +18,12 @@ Key Functions
             for categorical data.
 
     II  Regression & Neutralization
-        -- `.stats.OLS()`: Ordinary or Weighted Least Squares regression 
+        -- `.stats.OLS()`: Ordinary or Weighted Least Squares regression
             with support for rolling windows.
-        -- `.stats.neutral()`: Multi-variate neutralization. Returns a 
-            specialized result object containing residuals, t-statistics, 
-            and R-squared values. Optimized for high-dimensional factor data.
+        -- `.stats.neutral()`: Returns fitted coefficients (`params`) and
+            optional residuals (`resid`) for panel or rolling regressions.
+
+[Regression: original code and optimized implementation (中文)](./regression.md)
 
 Examples
 --------
@@ -54,8 +55,10 @@ Examples
 
     II  回归与中性化
         -- `.stats.OLS()`: 普通或加权最小二乘回归, 支持滚动窗口.
-        -- `.stats.neutral()`: 多元中性化. 返回一个专门的结果对象, 
-            包含残差, t 统计量和 R 方值. 针对高维因子数据进行了优化.
+        -- `.stats.neutral()`: 返回回归系数 `params` 和可选残差 `resid`。
+            非滚动残差为 DataFrame，滚动残差按需计算。
+
+[回归优化说明：从原始代码到一元、多元滚动回归与残差计算](./regression.md)
 
 示例
 ----

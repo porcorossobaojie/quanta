@@ -20,6 +20,25 @@ class common:
     ---------------------------------------------------------------------------
     """
 
+    @staticmethod
+    def _price_returns(df: pd.DataFrame) -> pd.Series:
+        """
+        ===========================================================================
+        Compute returns after the source columns have been renamed. Prefer a
+        complete adjusted price pair, otherwise use both unadjusted prices.
+        ---------------------------------------------------------------------------
+        日频和分钟表均在字段标准化后计算收益率. 复权收盘价与前收盘价齐全时
+        优先使用复权价格, 否则两者均使用未复权价格.
+        ---------------------------------------------------------------------------
+        """
+        from quanta import flow
+        keys = flow.config
+        try:
+            return df[keys.close_adj] / df[keys.preclose_adj] - 1
+        except Exception:
+            # Keep the original fallback for unusable adjusted prices. | 复权价格不可用时沿用原回退逻辑.
+            return df[keys.close] / df[keys.preclose] - 1
+
     @property
     def portfolio_type(self) -> str:
         """

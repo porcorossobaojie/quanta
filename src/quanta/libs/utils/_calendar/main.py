@@ -26,13 +26,17 @@ class main():
         start: Union[str, pd.Timestamp],
         bias: str = '19 hours',
         daily_bias: Optional[str] = '15 hours',
-        name: str = 'trade_dt',
+        name: Optional[str] = None,
         baktable: str = 'astockeodprices'
     ) -> None:
         """Initializes the calendar with start date and time biases | 用起始日期和时间偏置初始化日历"""
         self.start = pd.to_datetime(start)
         self.bias = bias
         self.daily_bias = daily_bias
+        # Preserve explicit source labels. | 数据源指定的索引名优先于公共配置.
+        if name is None:
+            from quanta import flow
+            name = flow.config.trade_dt
         self.name = name
         self.baktable = baktable
 
@@ -89,7 +93,7 @@ class main():
                 sorted(
                     trade_days[trade_days >= pd.to_datetime(start)].unique()
                 )
-            )
+            ).rename(name)
         if daily_bias is not None:
             trade_days = trade_days + pd.Timedelta(daily_bias)
         trade_days =  pd.Series(trade_days, index = trade_days)
