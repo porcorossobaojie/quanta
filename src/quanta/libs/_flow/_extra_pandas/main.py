@@ -148,10 +148,6 @@ class flow_extra():
         from ..._pandas.gen._event import event_window
         return event_window(self._obj, periods, mask=mask, threshold=threshold, min_periods=min_periods)
 
-    @doc_inherit(trend_old)
-    def trend_old(self, periods: int = 21) -> pd.DataFrame:
-        return trend_old(self._obj, periods)
-
     @doc_inherit(trend)
     def trend(
         self,

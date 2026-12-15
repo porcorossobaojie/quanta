@@ -11,11 +11,11 @@
 
 用一个解释变量表示，两者都在做 `y = α + βx + e`。例如，今天某只股票的原始因子为 8，模型用截距和因子暴露解释了 7，那么残差就是 `8 - 7 = 1`。这个 `1` 本身就可以继续参与排序、合成或下一次回归，因此**残差不是只能用来算波动率的中间变量**。
 
-新版改变的是计算过程：原版把数据拼成三维数组，逐窗口重新求解，再根据需要一次性生成全部残差；新版把各输入分开保存，能复用的窗口统计量就复用，最后按调用者需要返回残差。以下讨论的是 [DataFrame 的 `stats.neutral` 接口](./main.py#L65-L100)，不是另一个 `stats.OLS` 接口。
+新版改变的是计算过程：原版把数据拼成三维数组，逐窗口重新求解，再根据需要一次性生成全部残差；新版把各输入分开保存，能复用的窗口统计量就复用，最后按调用者需要返回残差。以下讨论的是 [DataFrame 的 `stats.neutral` 接口](./main.py#L65-L86)，不是另一个 `stats.OLS` 接口。
 
 ## 1. 原版代码：先看数据怎样从 `raw` 变成 `params` 和 `resids`
 
-以下为 [core.py 中保留的 `neutral_old`](./core.py#L561-L707)，仅省略双语 docstring。注意这里是**底层函数**，默认 `l2=0, resid=False`。日常使用的 `df.stats.neutral_old()` 与 `df.stats.neutral()` 访问器都默认 `l2=1e-7, resid=True`。下文手算会显式传入 `l2=0`，便于核对。
+以下为 [测试目录中的 `neutral_old`](../../../../../tests/neutral_reference.py#L242-L388)，仅省略双语 docstring。注意这里是**底层函数**，默认 `l2=0, resid=False`。生产环境只保留 `df.stats.neutral()`。测试模块的 `legacy.neutral(frame, ...)` 复现旧访问器的默认参数，两者均为 `l2=1e-7, resid=True`。下文手算会显式传入 `l2=0`，便于核对。
 
 ```python
 def neutral_old(
@@ -118,7 +118,7 @@ def neutral_old(
 | `params[p-1]` | 当前窗口结束行的 `S × K` 个系数 | 旧循环里小写 `p` 是切片右端，不是固定窗口长度 `periods` |
 | `resids` | 不滚动时为 `T × S`；沿日期滚动时为 `(T-P+1, S, P)` | 一个样本只有一个非滚动残差；滚动时同一天可被多套系数解释 |
 
-原版循环里 `func(...)` 才是真正求系数的地方。以 [原版滚动 OLS](./core.py#L408-L419) 为例，下面是它通过有效样本检查后的求解部分：
+原版循环里 `func(...)` 才是真正求系数的地方。以 [原版滚动 OLS](../../../../../tests/neutral_reference.py#L151-L162) 为例，下面是它通过有效样本检查后的求解部分：
 
 ```python
 y = slice_data[valid_mask, 0]
@@ -138,7 +138,7 @@ else:
 
 ## 2. 新版如何逐段复现原版？
 
-新版入口仍是 [core.neutral](./core.py#L545-L558)。它把原来一个函数中的工作拆成三部分：[_neutral.py](./_neutral.py#L93-L151) 组织数据和输出，[_regression.py](./_regression.py#L19-L158) 求系数，[_residual.py](./_residual.py#L10-L186) 计算残差。下面按旧代码的执行顺序看，不必按文件顺序读。
+新版入口仍是 [core.neutral](./core.py#L317-L330)。它把原来一个函数中的工作拆成三部分：[_neutral.py](./_neutral.py#L93-L151) 组织数据和输出，[_regression.py](./_regression.py#L19-L158) 求系数，[_residual.py](./_residual.py#L10-L186) 计算残差。下面按旧代码的执行顺序看，不必按文件顺序读。
 
 ### 2.1 `raw` 和 `reindex_like` → `y`、`xs`、`weights`
 
@@ -192,7 +192,7 @@ weights = np.ones((1, 1), dtype=dtype) if w is None else _array(w, df, neu_axis,
 求解：       (gram + λI) β = rhs
 ```
 
-`w=None` 时各权重为 1。这里正则项也作用于截距。原版 [WLS](./core.py#L330-L350) 先将 `X` 和 `y` 同时乘 `sqrt(w)`，再做矩阵乘法；新版直接将每条贡献乘一次 `w`。两者都是 `w`，不是 `w²`。例如某个样本的 `x=2, y=3, w=4`，旧算法的 `xTy` 贡献为 `(2×2)×(3×2)=24`，新算法为 `4×2×3=24`。
+`w=None` 时各权重为 1。这里正则项也作用于截距。原版 [WLS](../../../../../tests/neutral_reference.py#L72-L92) 先将 `X` 和 `y` 同时乘 `sqrt(w)`，再做矩阵乘法；新版直接将每条贡献乘一次 `w`。两者都是 `w`，不是 `w²`。例如某个样本的 `x=2, y=3, w=4`，旧算法的 `xTy` 贡献为 `(2×2)×(3×2)=24`，新算法为 `4×2×3=24`。
 
 #### 一个解释变量：用五个数代替矩阵
 
@@ -347,7 +347,11 @@ market = pd.Series(np.arange(6, dtype=float), index=index)
 args = dict(neu_axis=0, periods=5, l2=0, const=True, resid=True)
 
 # 旧版传同形 DataFrame；新版直接传共享 Series。
-before = y.stats.neutral_old(market=market.to_frame('A'), **args)
+# 在 Quanta 仓库根目录运行，仅对照测试需要此导入。
+import sys
+sys.path.insert(0, 'tests')
+import neutral_reference as legacy
+before = legacy.neutral(y, market=market.to_frame('A'), **args)
 after = y.stats.neutral(market=market, dtype='float64', **args)
 np.testing.assert_allclose(after.params, before.params, atol=1e-5, rtol=1e-5)
 np.testing.assert_allclose(after.resid.values, before.resid.values, atol=1e-5)
@@ -377,12 +381,12 @@ print(fit.resid)
 
 | 想核对的内容 | 代码位置 |
 |---|---|
-| 公开参数、默认值、新旧入口 | [main.py](./main.py#L65-L100) · [core.py](./core.py#L545-L707) |
+| 公开参数、默认值、新旧入口 | [main.py](./main.py#L65-L86) · [core.py](./core.py#L317-L330) · [旧访问器对照](../../../../../tests/neutral_reference.py#L391-L394) |
 | 样本标签、权重、截面分块和滚动分派 | [_neutral.py](./_neutral.py#L16-L151) |
 | 一元五个和、多元上三角累加 | [_regression.py](./_regression.py#L19-L158) |
 | 非滚动残差、滚动统计和分块展开 | [_residual.py](./_residual.py#L10-L186) |
-| 用独立 `lstsq` 检查 WLS、两个轴以及不同窗口模式 | [test_neutral.py](../../../../../tests/test_neutral.py#L8-L61) |
-| 旧版布局、共享向量、延迟残差与滑窗重建 | [test_neutral.py](../../../../../tests/test_neutral.py#L64-L155) |
+| 用独立 `lstsq` 检查 WLS、两个轴以及不同窗口模式 | [test_neutral.py](../../../../../tests/test_neutral.py#L13-L66) |
+| 旧版布局、共享向量、延迟残差与滑窗重建 | [test_neutral.py](../../../../../tests/test_neutral.py#L69-L160) |
 
 在 Quanta 项目根目录运行：
 

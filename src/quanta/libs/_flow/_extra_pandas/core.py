@@ -708,13 +708,6 @@ def port(
     x = df_obj.gen.group().gen.portfolio(ret).loc['2017':]
     return x
 
-def trend_old(df_obj: pd.DataFrame, periods: int = 21) -> pd.DataFrame:
-    """Original rolling time correlation. | 保留旧版时间相关系数计算，供对照。"""
-    clock = np.tile(range(df_obj.shape[0]), (df_obj.shape[1], 1)).T
-    x = pd.DataFrame(clock, index=df_obj.index, columns=df_obj.columns)
-    return df_obj.rolling(periods, min_periods=periods // 4).corr(x)
-
-
 def trend(
     df_obj: pd.DataFrame,
     periods: int = 21,

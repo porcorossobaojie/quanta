@@ -62,20 +62,6 @@ class main():
     ) -> Union[Dict[Any, sm.regression.linear_model.RegressionResultsWrapper], List[sm.regression.linear_model.RegressionResultsWrapper]]:
         return OLS(self._obj, const=const, roll=roll, min_periods=min_periods, dropna=dropna, keys=keys, returns=returns, weight=weight)
 
-    @doc_inherit(neutral_old)
-    def neutral_old(
-        self,
-        const: bool = True,
-        neu_axis: int = 1,
-        periods: Optional[int] = None,
-        w: Optional[np.ndarray] = None,
-        l2: float = 1e-7,
-        resid: bool = True,
-        dtype: Any = None,
-        **key_factors: pd.DataFrame
-    ) -> Any:
-        return neutral_old(self._obj, const, neu_axis, periods, w, l2, resid, dtype, **key_factors)
-
     def neutral(
         self,
         const: bool = True,
