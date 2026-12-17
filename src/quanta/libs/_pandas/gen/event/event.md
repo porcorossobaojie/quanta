@@ -68,7 +68,7 @@ assert selected.sum().iat[-1, 0] == 120 + 150 + 150
 
 ## 4. 在财务因子中使用
 
-`flow.astock.finance()` 和 `df.f.event()` 都返回 `event_window`，共享取值、统计、趋势接口。`obj.lag(4)` 在财务对象中代表往前四个**自然季度位置**，在普通事件中代表往前四次**有效事件**。财务的 `shift`、`quarter_adj` 等不属于普通事件参数。详见 [财务数据源、窗口有效期与迁移](../../_flow/_main/_finance.md)。
+`flow.astock.finance()` 和 `df.f.event()` 都返回 `event_window`，共享取值、统计、趋势接口。`obj.lag(4)` 在财务对象中代表往前四个**自然季度位置**，在普通事件中代表往前四次**有效事件**。财务的 `shift`、`quarter_adj` 等不属于普通事件参数。详见 [财务数据源、窗口有效期与迁移](../../../_flow/_main/_finance.md)。
 
 财务源字段仍由 `flow.astock.finance()` 按披露时间和报告期处理。下游可以先算 ROE 等衍生指标，再对日频结果做变化事件统计。**一次变化不一定等于一份财报**：连续两季同值可能只计一次，同一季修订可能计多次。需要按真实季度回看时，继续使用 PIT 财报窗口。
 
@@ -103,4 +103,4 @@ surprise = (latest - past_mean) / past_std
 
 这两种展开都不缓存，约需 `日期数 × 股票数 × periods × 8` 字节的数组空间，另有表格和索引开销。只需要单期或统计结果时，直接用 `.lag()`、`.mean()` 等接口即可。
 
-[事件识别和窗口接口](./_event.py) · [事件统计与区间写回](./_event_stats.py) · [独立对照测试](../../../../../tests/test_event.py)
+[事件识别和窗口接口](./_event.py) · [事件统计与区间写回](./_event_stats.py) · [共享拟合内核](./_window_fit.py)

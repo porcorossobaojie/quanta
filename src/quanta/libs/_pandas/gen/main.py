@@ -9,6 +9,7 @@ import numpy as np
 import pandas as pd
 from typing import Union, Optional, List, Dict
 from .core import *
+from .portfolio import PortfolioResult
 from ...utils._decorator import doc_inherit
 
 MODULE_DIR = __name__.split('.')[-2]
@@ -31,7 +32,7 @@ class main():
     @doc_inherit(group)
     def group(
         self,
-        rule: Union[Dict, List] = np.linspace(0, 1, 11).round(2).tolist(),
+        rule: Union[int, Dict, List] = np.linspace(0, 1, 11).round(2).tolist(),
         order: bool = False,
     ) -> pd.DataFrame:
         df = group(self._obj, rule=rule, order=order)
@@ -53,10 +54,37 @@ class main():
         weight: Optional[pd.DataFrame] = None,
         shift: int = 1,
         roll: int = 1,
-        fillna: bool = True
-    ) -> pd.DataFrame:
-        return portfolio(self._obj, returns=returns, weight=weight, shift=shift, roll=roll, fillna=fillna)
-    
+        fillna: bool = True,
+        *,
+        return_stats: bool = False,
+        weight_shift: int = 0,
+        min_count: int = 1,
+    ) -> pd.DataFrame | PortfolioResult:
+        return portfolio(
+            self._obj, returns, weight, shift, roll, fillna,
+            return_stats=return_stats, weight_shift=weight_shift, min_count=min_count,
+        )
+
+    @doc_inherit(group_return)
+    def group_return(
+        self,
+        returns: pd.DataFrame,
+        rule: Union[int, Dict, List] = 10,
+        order: bool = False,
+        weight: Optional[pd.DataFrame] = None,
+        shift: int = 1,
+        roll: int = 1,
+        fillna: bool = True,
+        *,
+        return_stats: bool = False,
+        weight_shift: int = 0,
+        min_count: int = 1,
+    ) -> pd.DataFrame | PortfolioResult:
+        return group_return(
+            self._obj, returns, rule, order, weight, shift, roll, fillna,
+            return_stats=return_stats, weight_shift=weight_shift, min_count=min_count,
+        )
+
     @doc_inherit(cut)
     def cut(
         self,

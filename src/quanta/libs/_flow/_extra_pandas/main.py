@@ -6,6 +6,7 @@ Created on Fri Feb 27 16:50:12 2026
 """
 
 import pandas as pd
+from ..._pandas.gen.portfolio import PortfolioResult as _PortfolioResult
 from functools import lru_cache
 from typing import Optional, Tuple
 from ....config import settings
@@ -145,7 +146,7 @@ class flow_extra():
         -----------------------------------------------------------------------
         """
         # Load the window implementation on demand. | 调用时再加载事件窗口实现.
-        from ..._pandas.gen._event import event_window
+        from ..._pandas.gen.event import event_window
         return event_window(self._obj, periods, mask=mask, threshold=threshold, min_periods=min_periods)
 
     @doc_inherit(trend)
@@ -230,13 +231,25 @@ class flow_extra():
         listing_limit: int = 126,
         drop_st: int = 1,
         tradestatus: bool = True,
-        portfolio_type: Optional[str] = None
-    ) -> pd.DataFrame:
-        if not hasattr(self, '_internal_port_result'):
-            x = port(self._obj, ret, listing_limit, drop_st, tradestatus, portfolio_type)
-            self._internal_port_result = x
-        x = self._internal_port_result
-        return x
+        portfolio_type: Optional[str] = None,
+        *,
+        rule: int | list | dict = 10,
+        order: bool = False,
+        weight: str | pd.DataFrame | None = None,
+        shift: int = 1,
+        roll: int = 1,
+        fillna: bool = True,
+        weight_shift: int = 0,
+        min_count: int = 1,
+        return_stats: bool = False,
+        start_date: str | pd.Timestamp | None = '2017',
+    ) -> pd.DataFrame | _PortfolioResult:
+        return port(
+            self._obj, ret, listing_limit, drop_st, tradestatus, portfolio_type,
+            rule=rule, order=order, weight=weight, shift=shift, roll=roll,
+            fillna=fillna, weight_shift=weight_shift, min_count=min_count,
+            return_stats=return_stats, start_date=start_date,
+        )
 
     @doc_inherit(corr)
     def corr(self, others: Optional[pd.DataFrame] = None) -> pd.Series:

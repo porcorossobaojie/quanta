@@ -7,6 +7,7 @@ Created on Fri Feb 20 15:40:15 2026
 
 import numpy as np
 import pandas as pd
+from ..._pandas.gen.portfolio import PortfolioResult as _PortfolioResult
 
 from functools import lru_cache
 from typing import Optional, Union, Dict, Any, Tuple
@@ -651,62 +652,157 @@ def port(
     listing_limit: int = 126,
     drop_st: int = 1,
     tradestatus: bool = True,
-    portfolio_type: Optional[str] = None
-) -> pd.DataFrame:
+    portfolio_type: Optional[str] = None,
+    *,
+    rule: int | list | dict = 10,
+    order: bool = False,
+    weight: str | pd.DataFrame | None = None,
+    shift: int = 1,
+    roll: int = 1,
+    fillna: bool = True,
+    weight_shift: int = 0,
+    min_count: int = 1,
+    return_stats: bool = False,
+    start_date: str | pd.Timestamp | None = '2017',
+) -> pd.DataFrame | _PortfolioResult:
     """
     ===========================================================================
-    Generates group returns for a factor DataFrame after applying filters.
+    Compute group returns with flow filters and independent sorts by default.
 
     Parameters
     ----------
     df_obj : pd.DataFrame
-        The input factor values.
-    ret : Optional[pd.DataFrame]
-        Returns data. If None, fetched from global instance.
+        Dates by assets, or by (factor, asset) pairs. Selected factors share
+        the intersection of their asset columns.
+    ret : pd.DataFrame, optional
+        None loads returns and applies the filters below. Supply a return panel
+        to skip automatic filtering.
     listing_limit : int
-        Minimum listing duration. Default is 126.
-    drop_st : int
-        ST status threshold. Default is 1.
+        Minimum listing age for automatic filtering, default 126.
+    drop_st : int, optional
+        ST exclusion threshold for A shares, default 1. None skips this check.
     tradestatus : bool
-        Whether to filter by tradable status. Default is True.
-    portfolio_type : Optional[str]
-        The portfolio type.
+        Apply the A-share trading status filter, default True.
+    portfolio_type : str, optional
+        Flow universe, e.g. astock. Inferred from the final column level name
+        when loading data.
+    rule : int, list, np.ndarray or dict
+        Bin count, increasing edges from 0 to 1, or rules in factor order. A
+        rank on an upper edge stays in that bin. The accessor defaults to ten
+        bins.
+    order : bool
+        True ranks within each parent. False ranks each factor independently on
+        its own non-missing values.
+    weight : str or pd.DataFrame, optional
+        None gives equal weights by default. A field name loads weights from
+        flow. A DataFrame supplies them directly.
+    shift : int
+        Signal lag in rows, default 1. Applied after calendar expansion when
+        fillna is True, otherwise before alignment.
+    roll : int
+        Forward arithmetic mean window including the current row, default 1.
+        Incomplete windows have missing returns.
+    fillna : bool
+        Carry entire signal and weight rows to new dates, not missing cells
+        within a row. Accessors default to True.
+    weight_shift : int
+        Nonnegative weight lag after alignment to the return calendar. Default
+        0, independent of shift.
+    min_count : int
+        Minimum valid observations per group, default 1. Only returns are
+        masked below this threshold.
+    return_stats : bool
+        Return membership statistics with returns if True. Default False.
+    start_date : str or pd.Timestamp, optional
+        Inclusive lower bound applied after aggregation, default '2017'. None
+        keeps all dates.
 
     Returns
     -------
-    pd.DataFrame
-        Group returns over time.
+    pd.DataFrame or PortfolioResult
+        Returns by date and group. With return_stats=True, also provide count,
+        valid_count, weight_sum and coverage on the same axes.
     ---------------------------------------------------------------------------
-    在应用过滤后为因子 DataFrame 生成组收益.
+    使用 flow 数据源和资产池过滤条件计算分组收益, 默认独立分组.
 
     参数
-    ----
+    --
     df_obj : pd.DataFrame
-        输入因子值.
-    ret : Optional[pd.DataFrame]
-        收益率数据. 如果为 None, 则从全局实例中获取.
+        行是日期, 列为资产或 (因子, 资产). 多因子取所选因子资产列的交集.
+    ret : pd.DataFrame, optional
+        默认 None, 自动获取收益并应用下列过滤条件. 传入收益表时跳过自动过滤.
     listing_limit : int
-        最小上市时长. 默认为 126.
-    drop_st : int
-        ST 状态阈值. 默认为 1.
+        自动过滤时的最少上市天数, 默认 126.
+    drop_st : int, optional
+        A 股 ST 剔除阈值, 默认 1. None 跳过此项.
     tradestatus : bool
-        是否按交易状态过滤. 默认为 True.
-    portfolio_type : Optional[str]
-        投资组合类型.
+        是否应用 A 股交易状态过滤, 默认 True.
+    portfolio_type : str, optional
+        数据源类型, 如 astock. 自动取数时默认从末级列名推断.
+    rule : int, list, np.ndarray or dict
+        等分组数, 从 0 到 1 严格递增的边界, 或按因子顺序给出的规则字典. 分位数恰好等于上界时归入本组. 访问器默认十组.
+    order : bool
+        True 在各父组内排名. False 对各因子的非缺失值分别做全截面排名.
+    weight : str or pd.DataFrame, optional
+        默认 None, 即等权. 字段名表示从 flow 读取权重, 也可直接传入权重表.
+    shift : int
+        分组信号滞后行数, 默认 1. fillna=True 时先扩展至收益日历再移位, 否则先按原始行移位.
+    roll : int
+        含当日的向前算术平均窗口, 默认 1. 窗口不完整时收益缺失.
+    fillna : bool
+        按整行延续分组信号及权重至新增日期, 不填补原有行内的缺失值. 访问器默认 True.
+    weight_shift : int
+        权重对齐收益日历后的滞后行数, 非负, 默认 0, 与 shift 独立.
+    min_count : int
+        每组最少有效样本数, 默认 1. 低于门槛时只将收益置为 NaN, 保留统计量.
+    return_stats : bool
+        是否同时返回组合成员统计, 默认 False.
+    start_date : str or pd.Timestamp, optional
+        聚合后截取结果的起始日期, 含当日, 默认 '2017'. None 保留全部日期.
 
     返回
-    ----
-    pd.DataFrame
-        随时间变化的组收益.
+    --
+    pd.DataFrame or PortfolioResult
+        行是日期, 列是组合. return_stats=True 时还返回同轴的成员数, 有效数, 权重和及覆盖率.
     ---------------------------------------------------------------------------
     """
-    portfolio_type = df_obj.columns.name.split('_')[0] if portfolio_type is None else portfolio_type
-    if ret is None:
-        ret = __instance__[portfolio_type](config.trade_keys.returns)
-        filter_df = filtered(listing_limit, drop_st, tradestatus, portfolio_type).reindex_like(df_obj).fillna(False)
-        df_obj = df_obj[filter_df]
-    x = df_obj.gen.group().gen.portfolio(ret).loc['2017':]
-    return x
+    if weight is not None and not isinstance(weight, (str, pd.DataFrame)):
+        raise TypeError('weight must be None, a flow field name or a DataFrame')
+    if ret is None or isinstance(weight, str):
+        if portfolio_type is None:
+            name = df_obj.columns.names[-1]
+            if isinstance(name, str):
+                portfolio_type = name.split('_', 1)[0]
+        if portfolio_type not in portfolio_types:
+            raise ValueError('Specify a valid portfolio_type to load flow data')
+        source = __instance__[portfolio_type]
+        if ret is None:
+            ret = source(config.trade_keys.returns)
+            universe = filtered(listing_limit, drop_st, tradestatus, portfolio_type)
+            # Apply one mask in asset order. | 各因子按资产顺序共用同一掩码.
+            assets = df_obj.columns.get_level_values(-1)
+            mask = universe.reindex(index=df_obj.index, columns=assets)
+            df_obj = df_obj.where(mask.to_numpy(dtype=bool, na_value=False))
+        if isinstance(weight, str):
+            weight = source(weight)
+
+    result = df_obj.gen.group_return(
+        ret, rule=rule, order=order, weight=weight, shift=shift, roll=roll,
+        fillna=fillna, weight_shift=weight_shift, min_count=min_count,
+        return_stats=return_stats,
+    )
+    if start_date is None:
+        return result
+
+    def since(frame: pd.DataFrame) -> pd.DataFrame:
+        """Slice the final table only | 仅截取最终结果表"""
+        return frame.loc[start_date:] if len(frame.index) else frame
+
+    if return_stats:
+        return _PortfolioResult(since(result.returns), since(result.count),
+                                since(result.valid_count), since(result.weight_sum))
+    return since(result)
+
 
 def trend(
     df_obj: pd.DataFrame,

@@ -3,7 +3,7 @@ import numpy as np
 import pandas as pd
 from numba import njit, prange
 
-from ..._pandas.gen._window_fit import fit_options, fit_slope
+from ..._pandas.gen.event._window_fit import fit_options, fit_slope
 
 
 @njit(cache=True, parallel=True)

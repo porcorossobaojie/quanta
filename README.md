@@ -228,7 +228,7 @@ The same chain over time: 5,224 price columns → 5,189 listed ≥ 126 days → 
 
 <p align="center"><img src="docs/images/decile_spread.png" alt="month_turnover decile spread, 2020-2026" width="100%"></p>
 
-`fac.f.port()` is the one-liner: filter → `gen.group()` → `gen.portfolio()`.
+`fac.f.port()` filters the universe and calls `gen.group_return()` with equal weights (`weight=None`). Pass `ret` to skip automatic filtering, or `start_date=None` for all dates.
 Deep dive: [Research Flow Layer](src/quanta/libs/_flow/README.md) → `_extra_pandas`.
 
 ### IV. High-efficiency research workflow (`quanta.flow`)
@@ -579,7 +579,13 @@ one.f.info("close_adj")            # 单期 Series 的元信息
 
 <p align="center"><img src="docs/images/decile_spread.png" alt="month_turnover 十分组 (2020-2026)" width="100%"></p>
 
-`fac.f.port()` 就是那句一行式: 过滤 → `gen.group()` → `gen.portfolio()`.
+`fac.f.port()` 默认过滤股票池后调用 `gen.group_return()`，`weight=None` 为等权。传入 `ret` 跳过自动过滤，`start_date=None` 保留全部日期。
+
+```python
+result = fac.f.port(rule=5, weight='val_mv', weight_shift=1, return_stats=True)
+# result.returns, result.count, result.valid_count, result.coverage, result.weight_sum
+```
+
 深入说明: [研究流层详解](src/quanta/libs/_flow/README.md) → `_extra_pandas`.
 
 ### IV. 高效研究流工具 (`quanta.flow`)

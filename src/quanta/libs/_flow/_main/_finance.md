@@ -11,7 +11,7 @@
 
 ## 调用与返回值
 
-`flow.astock.finance()` 与 [df.f.event()](../../_pandas/gen/event.md) 返回同一个 [event_window](../../_pandas/gen/_event.py) 类型。区别在于数据源：普通事件按变化或布尔条件触发，财务事件按公告更新自然季度快照。`shift`、`quarter_adj`、`quarter_diff`、`missing_policy` 和 `drop_zero` 只传给财务入口。
+`flow.astock.finance()` 与 [df.f.event()](../../_pandas/gen/event/event.md) 返回同一个 [event_window](../../_pandas/gen/event/_event.py) 类型。区别在于数据源：普通事件按变化或布尔条件触发，财务事件按公告更新自然季度快照。`shift`、`quarter_adj`、`quarter_diff`、`missing_policy` 和 `drop_zero` 只传给财务入口。
 
 ```python
 from quanta import flow
@@ -233,7 +233,7 @@ snapshots[batch, lag] = adjusted[newest - lag]
 
 ## 窗口如何过期
 
-[日频展开](../../_pandas/gen/_event_stats.py#L412) 有两个独立的时间边界：**收到新公告时换快照；没有新公告时，也可能因跨季度而改变偏移。**
+[日频展开](../../_pandas/gen/event/_event_stats.py#L412) 有两个独立的时间边界：**收到新公告时换快照；没有新公告时，也可能因跨季度而改变偏移。**
 
 同一股票的下一批生效位置是本批的 `stop`，最后一批的 `stop` 是交易日历长度。区间 `[start, stop)` 包含起点，不包含终点。区间内按下式确定财报应放在哪里，所有时间变量都用季度整数编号：
 
@@ -263,9 +263,9 @@ size = periods - offset
 
 ### 写入和返回
 
-与 [df.f.event()](../../_pandas/gen/event.md) 共用 [group_bounds、interval_stop](../../_pandas/gen/_event_stats.py)：前者定位每只股票的事件范围，后者确定下一事件前的生效区间。PIT 仍按公告重建自然季度状态，不能把修订当作新的一期，也不会因为两个季度的金额相同而跳过公告。
+与 [df.f.event()](../../_pandas/gen/event/event.md) 共用 [group_bounds、interval_stop](../../_pandas/gen/event/_event_stats.py)：前者定位每只股票的事件范围，后者确定下一事件前的生效区间。PIT 仍按公告重建自然季度状态，不能把修订当作新的一期，也不会因为两个季度的金额相同而跳过公告。
 
-普通查询只分配 `(股票数, 交易日数, 1)`，按公告和过期边界切分区间。`_aggregate` 将请求的 `[offset, offset + count)` 位置映射到仍可见的快照部分，按从旧到新顺序交给 [共享统计内核](../../_pandas/gen/_event_stats.py)。仅显式完整展开时，内部输出形状才为 `(股票数, 交易日数, periods)`。新版按股票并行写入，每只股票的全部位置由同一个线程负责。首份公告之前、过期后及有效期数不足的区间直接写 `NaN`（`count` 写零），无需先把整张结果表填空再覆盖。单期查询直接填充连续区间，多期查询按以下方式写入：
+普通查询只分配 `(股票数, 交易日数, 1)`，按公告和过期边界切分区间。`_aggregate` 将请求的 `[offset, offset + count)` 位置映射到仍可见的快照部分，按从旧到新顺序交给 [共享统计内核](../../_pandas/gen/event/_event_stats.py)。仅显式完整展开时，内部输出形状才为 `(股票数, 交易日数, periods)`。新版按股票并行写入，每只股票的全部位置由同一个线程负责。首份公告之前、过期后及有效期数不足的区间直接写 `NaN`（`count` 写零），无需先把整张结果表填空再覆盖。单期查询直接填充连续区间，多期查询按以下方式写入：
 
 ```python
 for d in range(day, stop):
@@ -275,7 +275,7 @@ for d in range(day, stop):
         output[stock, d, lag] = np.nan
 ```
 
-`to_frame()` 最后[合并日期和季度维度并转置](../../_pandas/gen/_event.py)。以 5,538 只股票、3,147 个交易日、4 期为例：`(5538, 3147, 4) → (5538, 12588) → (12588, 5538)`。事件驱动减少了重复计算，但最终仍是稠密矩阵。仅 `float64` 输出约占 `股票数 × 交易日数 × periods × 8` 字节；20 期时约 2.60 GiB，另需原始数据和快照空间。
+`to_frame()` 最后[合并日期和季度维度并转置](../../_pandas/gen/event/_event.py)。以 5,538 只股票、3,147 个交易日、4 期为例：`(5538, 3147, 4) → (5538, 12588) → (12588, 5538)`。事件驱动减少了重复计算，但最终仍是稠密矩阵。仅 `float64` 输出约占 `股票数 × 交易日数 × periods × 8` 字节；20 期时约 2.60 GiB，另需原始数据和快照空间。
 
 ## Barra 不再按日展开面板
 
@@ -287,7 +287,7 @@ for d in range(day, stop):
 | `(panel / panel.groupby(date).transform('mean').replace(0, np.nan)).groupby(date).std()` | `window.variation(periods)`，先归一化再算样本标准差 |
 | `panel.f.trend(periods, method='slope', normalize=mode, min_periods=5, l2=1e-7, dtype='float32')` | `window.slope(periods, normalize=mode, min_periods=5, l2=1e-7, dtype='float32')` |
 
-资产和投资增长使用 `mode='mean'`；收入和利润增长使用 `mode='abs_mean'`。斜率与普通面板共享[拟合内核](../../_pandas/gen/_window_fit.py)，但只在公告或过期改变窗口时计算一次。`shift`、公告日期、季度差分等仍在财务源处理。
+资产和投资增长使用 `mode='mean'`；收入和利润增长使用 `mode='abs_mean'`。斜率与普通面板共享[拟合内核](../../_pandas/gen/event/_window_fit.py)，但只在公告或过期改变窗口时计算一次。`shift`、公告日期、季度差分等仍在财务源处理。
 
 ## 常见问题与验证
 
