@@ -191,7 +191,7 @@ class main(meta):
         """
         df = super().pipeline(**kwargs)
 
-        # construct returns of portfolio by calculated with close price(first use adj price if have)
+        # Locate the return field before computing it. | 先确定收益率字段, 再计算收益率.
         if isinstance(self.columns_information, dict):
             ret_key = self.columns_information.get('returns', None)
         else:
@@ -209,9 +209,9 @@ class main(meta):
     def daily(self, if_exists: Literal['append', 'replace'] = 'append') -> None:
         """
         =======================================================================
-        Performs daily updates for trade-date based tables. Special handling
-        is applied to 'astocklisting' which is fully refreshed daily. For
-        others, it performs incremental updates based on the last trade date.
+        Refreshes 'astocklisting' and 'astockunlockshares' in full.
+        Other tables resume after the last stored trading date and fetch
+        batches while the remaining query quota exceeds 100,000.
 
         Parameters
         ----------
@@ -222,8 +222,8 @@ class main(meta):
         -------
         None
         -----------------------------------------------------------------------
-        执行基于交易日期的表的每日更新. 对每日全量刷新的 'astocklisting' 进行
-        特殊处理. 对于其他表, 根据最后一个交易日执行增量更新.
+        'astocklisting' 和 'astockunlockshares' 每次全量更新.
+        其他表从已存最后一个交易日之后开始, 剩余查询额度大于 100,000 时分批更新.
 
         参数
         ----
@@ -235,7 +235,7 @@ class main(meta):
         None
         -----------------------------------------------------------------------
         """
-        if self.table in ('astocklisting', 'astockunlockshares'):  # this table inform the on list time for each stock, which will replace every day
+        if self.table in ('astocklisting', 'astockunlockshares'):
             self.drop_table()
             self.create_table()
             df = self.pipeline()

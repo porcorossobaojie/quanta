@@ -63,29 +63,29 @@ class main(common, type('recommend_settings', (), config.public_keys.minfreq_set
     def __data_standard__(self, df: pd.DataFrame, **kwargs: Any) -> pd.DataFrame:
         """
         =======================================================================
-        Standardizes raw data, including column renaming, time bias
-        adjustments, and data cleaning.
+        Renames columns, parses minute timestamps without adding a daily
+        time offset, and cleans the data.
 
         Parameters
         ----------
         df : pd.DataFrame
             The input raw data.
         **kwargs : Any
-            Additional arguments like 'start_date'.
+            Reserved for the shared pipeline interface.
 
         Returns
         -------
         pd.DataFrame
             Standardized data.
         -----------------------------------------------------------------------
-        标准化原始数据, 包括列重命名, 时间偏移调整和数据清洗.
+        重命名列, 解析分钟时间戳并清洗数据. 不叠加日频时间偏移.
 
         参数
         ----
         df : pd.DataFrame
             输入的原始数据.
         **kwargs : Any
-            包括 'start_date' 在内的附加参数.
+            为通用流水线接口保留的参数.
 
         返回
         ----
@@ -93,17 +93,18 @@ class main(common, type('recommend_settings', (), config.public_keys.minfreq_set
             标准化后的数据.
         -----------------------------------------------------------------------
         """
-        # df columns renamed as create_table's columns
+        # Rename columns using the table mapping. | 按表配置映射列名.
         df = self.__columns_rename__(df)
         df[self.trade_dt] = pd.to_datetime(df[self.trade_dt])
 
-        # replace nan and standard codes
+        # Replace infinite values with NaN. | 将正负无穷值替换为 NaN.
         df = df.replace({np.inf: np.nan, -np.inf: np.nan})
         if self.portfolio_type == 'astock':
             df = df[df[self.code].str.contains(r'^\d', na=False)]
         elif self.portfolio_type == 'afund':
             df = df[df[self.code].isin(self._fund)]
-        # standard code code means: 000001.xxxx, check need normalize or not
+        # Normalize the column if any code is not 11 characters long.
+        # 只要有一个代码长度不为 11, 就对整列代码进行标准化.
         if (df[self.code].apply(lambda x: len(x)) != 6 + 1 + 4).any():
             df[self.code] = jq.normalize_code(df[self.code].to_list())
         return df

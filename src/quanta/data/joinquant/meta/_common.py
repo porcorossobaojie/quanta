@@ -23,13 +23,34 @@ class common:
     @staticmethod
     def _price_returns(df: pd.DataFrame) -> pd.Series:
         """
-        ===========================================================================
-        Compute returns after the source columns have been renamed. Prefer a
-        complete adjusted price pair, otherwise use both unadjusted prices.
-        ---------------------------------------------------------------------------
-        日频和分钟表均在字段标准化后计算收益率. 复权收盘价与前收盘价齐全时
-        优先使用复权价格, 否则两者均使用未复权价格.
-        ---------------------------------------------------------------------------
+        =======================================================================
+        Calculates returns from the closing and previous closing prices.
+
+        Parameters
+        ----------
+        df : pd.DataFrame
+            Price data with standardized column names.
+
+        Returns
+        -------
+        pd.Series
+            Uses adjusted prices first. If the calculation raises an
+            exception, uses unadjusted prices for the entire column.
+            Missing values alone do not trigger a fallback.
+        -----------------------------------------------------------------------
+        根据收盘价和前收盘价计算收益率.
+
+        参数
+        ----
+        df : pd.DataFrame
+            列名已标准化的行情数据.
+
+        返回
+        ----
+        pd.Series
+            优先使用复权价格. 计算抛出异常时, 整列改用未复权价格.
+            单个价格缺失不会触发回退.
+        -----------------------------------------------------------------------
         """
         from quanta import flow
         keys = flow.config
@@ -196,6 +217,7 @@ class common:
         -----------------------------------------------------------------------
         """
         df = self.__get_data_from_jq_remote__(**kwargs)
+        # Prefer the table-specific hook. | 优先使用当前表的专用标准化方法.
         func = getattr(self, f"__data_standard_{self.table}__", self.__data_standard__)
         df = func(df, **kwargs)
         if df.empty:

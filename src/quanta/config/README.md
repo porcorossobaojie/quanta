@@ -6,40 +6,50 @@ Summary
     framework. These YAML files define the "attribute-driven" logic of the
     system, mapping remote data structures to local standards.
 
-    All configurations are managed and loaded via `quanta.config.settings`.
+    `settings()` loads the package defaults first, then merges overrides
+    from the project's `.env/` directory. At least one file must exist.
+    `login_info()` reads only the requested file in `.env/`.
 
-data.yaml
----------
-    Defines the bridge between JoinQuant (JQData) and the local database:
-        -- public_keys: Global alignment settings (e.g., trade_dt, time_bias).
-        -- transform: Field renaming mapping for standardization.
-        -- id_table: Logic for incremental ID-based fetching (Financials).
-        -- dt_table: Logic for trade-date-based fetching (Prices/EOD).
+Package Files
+-------------
 
-flow.yaml
----------
-    Configures high-level research abstractions and filtering logic:
-        -- listing: Criteria for listing/delisting date detection.
-        -- status: Field mappings for ST and tradability status.
-        -- trade_keys: Standard keys for backtesting (Close, VWAP, Returns).
-        -- index_mapping: Quick lookup for index constituents.
+```text
+config/
+├── __init__.py             # Exports settings and login_info
+├── _internal.py            # Project root lookup and YAML loading
+├── data.yaml               # Data sources and field mappings
+│   ├── public_keys         # Daily and minute field names and time offsets
+│   └── tables              # transform, id_table, dt_table, minute_table
+├── flow.yaml               # Universe filters, trading fields and index codes
+├── factors.yaml            # finance_keys for financial statement fields
+├── libs.yaml               # Database engine and type mappings
+│   └── db                  # recommend_settings selects DuckDB or MySQL
+└── trade.yaml              # Broker file formats and column mappings
+```
 
-libs.yaml
----------
-    Defines infrastructure and engine-level settings:
-        -- DuckDB: Local analytical storage settings (Path, Schema).
-        -- MySQL: Production database connection and credentials.
-        -- data_type: Type mapping matrix for cross-engine compatibility.
-
-Implementation
+Local Settings
 --------------
-    Configurations are accessed as attributes for high efficiency:
 
-        from quanta.config import settings
-        
-        # Access data settings
-        data_cfg = settings('data')
-        trade_dt = data_cfg.public_keys.recommend_settings.key.trade_dt
+```text
+Your project/
+└── .env/                   # Nearest .env directory at or above the working directory
+    ├── account.yaml        # JoinQuant credentials (optional)
+    ├── libs.yaml           # Database and storage engine (required)
+    └── trade.yaml          # Broker and strategy accounts (optional)
+```
+
+Public API
+----------
+
+```text
+# _internal.py -> __init__.py
+quanta.config           settings(yaml_file, env_file=None)   Merge package and project settings into a Box
+                        login_info(env_file)                 Read credentials from .env/ only
+
+quanta.config           settings('data')                     Use data.yaml and any .env/data.yaml override
+                        settings('data', 'local.yaml')       Use the override name exactly as supplied
+                        login_info('account')                Read .env/account.yaml
+```
 
 ---
 
@@ -50,37 +60,46 @@ Implementation
     本目录包含 `quanta` 框架的核心配置层. 这些 YAML 文件定义了系统的
     "属性驱动" 逻辑, 将远程数据结构映射为本地标准.
 
-    所有配置均通过 `quanta.config.settings` 统一管理和加载.
+    `settings()` 先读取包内默认配置, 再合并项目 `.env/` 目录下的覆盖配置.
+    两个文件至少须存在一个. `login_info()` 仅读取 `.env/` 下的指定文件.
 
-data.yaml
----------
-    定义聚宽 (JQData) 与本地数据库之间的桥梁:
-        -- public_keys: 全局对齐设置 (如 trade_dt, time_bias).
-        -- transform: 用于标准化的字段重命名映射.
-        -- id_table: 基于增量 ID 的获取逻辑 (财务报表).
-        -- dt_table: 基于交易日期的获取逻辑 (价格/日末数据).
+包内文件
+--------
 
-flow.yaml
----------
-    配置高层研究抽象及过滤逻辑:
-        -- listing: 上市/退市日期检测标准.
-        -- status: ST 状态及可交易性状态字段映射.
-        -- trade_keys: 回测标准键 (收盘价, VWAP, 收益率).
-        -- index_mapping: 指数成份股快速查询字典.
+```text
+config/
+├── __init__.py             # 导出 settings 和 login_info
+├── _internal.py            # 定位项目根目录, 加载并合并 YAML
+├── data.yaml               # 数据源及字段映射
+│   ├── public_keys         # 日频及分钟字段名和时间偏移
+│   └── tables              # 字段转换, ID 表, 交易日期表和分钟表
+├── flow.yaml               # 股票池过滤, 交易字段和指数映射
+├── factors.yaml            # finance_keys 财务报表字段映射
+├── libs.yaml               # 数据库引擎及类型映射
+│   └── db                  # 通过 recommend_settings 选择 DuckDB 或 MySQL
+└── trade.yaml              # 券商文件格式和列名映射
+```
 
-libs.yaml
----------
-    定义基础设施及引擎级设置:
-        -- DuckDB: 本地分析型存储设置 (路径, Schema).
-        -- MySQL: 生产数据库连接及凭据.
-        -- data_type: 跨引擎兼容性的类型映射矩阵.
+本地配置
+--------
 
-实现与加载
-----------
-    配置以属性方式访问, 确保高效引用:
+```text
+你的项目/
+└── .env/                   # 从当前工作目录向上查找最近的 .env 目录
+    ├── account.yaml        # 聚宽账户凭据 (可选)
+    ├── libs.yaml           # 数据库与存储引擎 (必填)
+    └── trade.yaml          # 券商 / 策略账户 (可选)
+```
 
-        from quanta.config import settings
-        
-        # 访问数据配置
-        data_cfg = settings('data')
-        trade_dt = data_cfg.public_keys.recommend_settings.key.trade_dt
+公开接口
+--------
+
+```text
+# _internal.py -> __init__.py
+quanta.config           settings(yaml_file, env_file=None)   合并包内和项目配置, 返回 Box
+                        login_info(env_file)                 仅读取项目 .env/ 下的登录凭据
+
+quanta.config           settings('data')                     读取 data.yaml, 再合并 .env/data.yaml
+                        settings('data', 'local.yaml')       按原名读取 .env/local.yaml, 不补扩展名
+                        login_info('account')                读取 .env/account.yaml
+```

@@ -18,14 +18,10 @@ config = settings('data')
 class main(meta):
     """
     ===========================================================================
-    Main class for handling trade date table data from JoinQuant.
-
-    This class extends the meta class to provide specific data processing
-    and daily update functionalities for trade date related tables.
+    Processes JoinQuant minute data and writes one Parquet partition
+    per trading day.
     ---------------------------------------------------------------------------
-    处理 JoinQuant 交易日期表数据的主类.
-
-    此类扩展了元类, 为交易日期相关表提供特定的数据处理和每日更新功能.
+    处理 JoinQuant 分钟数据, 按交易日写入 Parquet 分区.
     ---------------------------------------------------------------------------
     """
     def pipeline(self, **kwargs: Any) -> pd.DataFrame:
@@ -43,7 +39,8 @@ class main(meta):
         Returns
         -------
         pd.DataFrame
-            The fully processed and augmented DataFrame.
+            Rows are indexed by field and security code. Columns are
+            minute timestamps.
         -----------------------------------------------------------------------
         重写基类流水线以包含自动收益率计算. 它使用 (复权) 收盘价来推导收益率, 并
         过滤掉仅包含元数据的行.
@@ -56,12 +53,12 @@ class main(meta):
         返回
         ----
         pd.DataFrame
-            完全处理和增强后的 DataFrame.
+            行索引为字段和证券代码, 列为分钟时间戳.
         -----------------------------------------------------------------------
         """
         df = super().pipeline(**kwargs)
 
-        # construct returns of portfolio by calculated with close price(first use adj price if have)
+        # Locate the return field before computing it. | 先确定收益率字段, 再计算收益率.
         if isinstance(self.columns_information, dict):
             ret_key = self.columns_information.get('returns', None)
         else:
@@ -83,26 +80,28 @@ class main(meta):
     def daily(self, if_exists: Literal['append', 'replace'] = 'append') -> None:
         """
         =======================================================================
-        Performs daily updates for trade-date based tables. Special handling
-        is applied to 'astocklisting' which is fully refreshed daily. For
-        others, it performs incremental updates based on the last trade date.
+        Writes minute data for trading days after the latest partition,
+        or after date_start if no partition exists. Stops when the
+        remaining query quota is at most 10,000,000.
 
         Parameters
         ----------
         if_exists : Literal['append', 'replace']
-            Strategy when the table already exists. Default is 'append'.
+            'append' keeps existing partitions. 'replace' removes the
+            table directory before updating. Default is 'append'.
 
         Returns
         -------
         None
         -----------------------------------------------------------------------
-        执行基于交易日期的表的每日更新. 对每日全量刷新的 'astocklisting' 进行
-        特殊处理. 对于其他表, 根据最后一个交易日执行增量更新.
+        从最新分区日期之后逐日写入分钟数据. 尚无分区时从 date_start 之后开始.
+        剩余查询额度小于或等于 10,000,000 时停止更新.
 
         参数
         ----
         if_exists : Literal['append', 'replace']
-            当表已存在时的策略. 默认为 'append'.
+            'append' 保留现有分区, 'replace' 在更新前删除该表目录.
+            默认为 'append'.
 
         返回
         ----
