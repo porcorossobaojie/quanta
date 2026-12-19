@@ -1141,22 +1141,32 @@ class test:
             实际可交易的持仓权重.
         -----------------------------------------------------------------------
         """
+        return self._entrade(rebalance=True)
+
+    def _entrade(self, rebalance: bool) -> pd.DataFrame:
+        """Carry actual weights forward | 按上期实际权重处理单边涨跌停限制."""
         df = self._internal_data
-        values = df.values
         high = self.high_limit.values
         low = self.low_limit.values
-        lst = np.zeros_like(values)
-        lst[0] = np.where(~high[0], values[0], 0)
-
-        for i in range(1, values.shape[0]):
-            diff = values[i] - lst[i-1]
-            lst[i] = np.where(
-                ((diff > 0) & (~high[i])) | ((diff < 0) & (~low[i])),
-                values[i],
-                lst[i-1]
-            )
-        x = pd.DataFrame(lst, index=df.index, columns=df.columns)
-        return x
+        weights = df.to_numpy(copy=True)
+        prev = np.zeros(df.shape[1])
+        for i, row in enumerate(weights):
+            locked = (high[i] & (row > prev)) | (low[i] & (row < prev))
+            row[locked] = prev[locked]
+            # 跌停卖不出时允许负现金, 不按比例缩减已有持仓和其他目标.
+            # 只分配闲置资金; 放大后若再次触及涨停买入上限, 锁定后重算.
+            if rebalance and row.sum() < 1 - 1e-13:
+                free = (row > 0) & ~locked
+                while free.any():
+                    scale = (1 - row[~free].sum()) / row[free].sum()
+                    capped = free & high[i] & (row * scale > prev)
+                    if not capped.any():
+                        row[free] *= scale
+                        break
+                    row[capped] = prev[capped]
+                    free[capped] = False
+            prev = row
+        return pd.DataFrame(weights, index=df.index, columns=df.columns)
 
     @property
     @lru_cache(maxsize=1)
@@ -1205,7 +1215,7 @@ class test:
         Parameters
         ----------
         rebalance : bool
-            Whether to re-weight positions to 1.0 each period. Default is True.
+            Redistribute surplus cash without changing locked positions. Default is True.
 
         Returns
         -------
@@ -1217,7 +1227,7 @@ class test:
         参数
         ----
         rebalance : bool
-            是否每期将持仓权重重新调整为 1.0. 默认为 True.
+            是否将剩余现金分配给可增持的目标, 不缩减跌停未卖出的持仓. 默认为 True.
 
         返回
         ----
@@ -1229,9 +1239,9 @@ class test:
         thoery_turnover = self._internal_data.diff().fillna(self._internal_data).abs().sum(axis=1)
         thoery_cost = thoery_turnover * self.cost
 
-        entrade = self.entrade
-        if rebalance:
-            entrade = entrade.div(entrade.sum(axis=1), axis=0)
+        entrade = self.entrade if rebalance else self._entrade(rebalance=False)
+        difference = self._internal_data - entrade
+        difference = difference[difference != 0].dropna(how='all', axis=1).dropna(how='all', axis=0)
         # 清仓日权重为 0, 卖出部分自前收至 VWAP 的收益须按前一日权重重加一项
         prev = entrade.shift(1).fillna(0.0)
         exited = (entrade <= 0) & (prev > 0)
@@ -1253,9 +1263,9 @@ class test:
                     'pure': real_returns,
                     'cost': real_cost,
                     'final': real_returns - real_cost,
-                    'detail': self.real_returns(self.entrade)
+                    'detail': real_matrix
                 },
-                'action': self.action_returns(self.entrade)
+                'action': self.action_returns(entrade)
             },
             'turnover':{
                 'thoery': thoery_turnover,
@@ -1263,10 +1273,10 @@ class test:
             },
             'order':{
                 'thoery': self._internal_data,
-                'real': self.entrade,
-                'difference': self.trade_difference,
-                'unbuy': self.unbuy,
-                'unsell': self.unsell
+                'real': entrade,
+                'difference': difference,
+                'unbuy': difference[difference > 0].dropna(how='all', axis=1).dropna(how='all', axis=0),
+                'unsell': difference[difference < 0].dropna(how='all', axis=1).dropna(how='all', axis=0)
             }
         }
         return dict_to_dataclass(dic)

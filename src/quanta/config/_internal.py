@@ -7,12 +7,13 @@ Created on Tue Feb 10 17:22:33 2026
 
 import os
 from pathlib import Path
-from dotenv import load_dotenv, find_dotenv # Import dotenv functions
+from dotenv import load_dotenv, find_dotenv
 from box import Box
 import yaml
 from typing import Optional, List
 
-# Load environment variables from .env file, searching from the current working directory
+# Search for the '.env' file from the current working directory upwards.
+# 从当前工作目录向上查找 '.env' 文件, 与下方的配置目录分开处理.
 load_dotenv(find_dotenv(usecwd=True))
 
 MODULE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -24,19 +25,46 @@ def _find_project_root_containing_env_folder() -> Path:
         if (current_dir / '.env').is_dir():
             return current_dir
 
-        # Stop if we reach the filesystem root or the drive root
+        # Stop at the filesystem root. | 到达文件系统根目录时停止查找.
         if current_dir == current_dir.parent:
             break
 
         current_dir = current_dir.parent
 
-    # Fallback: if no '.env' folder found, use the current working directory
+    # Fall back to the working directory. | 未找到配置目录时使用当前工作目录.
     return Path(os.getcwd())
 
 PROJECT_ROOT = _find_project_root_containing_env_folder()
 
 def _yaml_config(files: List[Path]) -> Box:
-    """Loads and merges YAML files into a Box config | 加载并合并 YAML 文件为 Box 配置"""
+    """
+    ===========================================================================
+    Loads and merges YAML documents in file order.
+
+    Parameters
+    ----------
+    files : List[Path]
+        Paths to the YAML files. Later documents override earlier values
+        for the same key.
+
+    Returns
+    -------
+    Box
+        The merged configuration object.
+    ---------------------------------------------------------------------------
+    按文件顺序加载并合并 YAML 文档.
+
+    参数
+    ----
+    files : List[Path]
+        YAML 文件路径列表. 同名配置项以后读取的值为准.
+
+    返回
+    ----
+    Box
+        合并后的配置对象.
+    ---------------------------------------------------------------------------
+    """
     config = Box(default_box=False, box_dots=True)
     for i in files:
         with open(str(i), 'r', encoding = 'utf-8') as f:
@@ -55,6 +83,7 @@ def settings(
     """
     ===========================================================================
     Loads configuration from default and override YAML files.
+    At least one of the two files must exist.
 
     Parameters
     ----------
@@ -62,21 +91,23 @@ def settings(
         The base configuration file name (with or without '.yaml').
     env_file : Optional[str]
         The override file name in the project's '.env' folder.
-        Default is None (same as yaml_file).
+        If specified, the name is used as given. Default is None
+        (use the base file name including '.yaml').
 
     Returns
     -------
     Box
         The merged configuration object.
     ---------------------------------------------------------------------------
-    从默认和覆盖 YAML 文件加载配置.
+    从默认和覆盖 YAML 文件加载配置. 两个文件中至少有一个须存在.
 
     参数
     ----
     yaml_file : str
         基础配置文件名 (可带或不带 '.yaml').
     env_file : Optional[str]
-        项目 '.env' 文件夹中的覆盖文件名. 默认为 None (与 yaml_file 相同).
+        项目 '.env' 文件夹中的覆盖文件名. 指定时按原名读取, 不补扩展名.
+        默认为 None (使用带 '.yaml' 扩展名的基础配置文件名).
 
     返回
     ----
@@ -89,12 +120,12 @@ def settings(
 
     config_files = []
 
-    # 1. Add default config file from quanta package
+    # 1. Load package defaults first. | 先读取包内默认配置.
     default_config_path = Path(MODULE_DIR) / yaml_file
     if default_config_path.is_file():
         config_files.append(default_config_path)
 
-    # 2. Add override config file from project's .env folder
+    # 2. Apply project overrides. | 再合并项目配置, 覆盖同名配置项.
     override_filename = yaml_file if env_file is None else env_file
     override_config_path = PROJECT_ROOT / '.env' / override_filename
     if override_config_path.is_file():
@@ -141,11 +172,7 @@ def login_info(
 
     config_files = []
 
-    # This function seems specifically designed to load from the project's .env folder
-    # However, if there's a default login_info.yaml in quanta/config, we should include it first.
-    # For now, let's assume login_info only comes from the project's .env folder as per original intent.
-    # If there's a default, it would be Path(MODULE_DIR) / env_file
-
+    # Read credentials only from the project. | 登录凭据仅读取项目配置.
     override_config_path = PROJECT_ROOT / '.env' / env_file
     if override_config_path.is_file():
         config_files.append(override_config_path)
