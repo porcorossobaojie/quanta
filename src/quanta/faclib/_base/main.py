@@ -40,10 +40,10 @@ class main():
         Parameters
         ----------
         code : str
-            The benchmark code or a structured string (e.g., 'source-table-key').
+            Index code, alias, 'field-key' or 'source-field-key'.
         weight : Optional[Union[str, pd.DataFrame]]
-            The weights to apply if the benchmark is a portfolio.
-            Default is None.
+            Portfolio weight field. None uses the equal-weight mean.
+            With weights, the calculation is sum(r * sqrt(w)) / sum(w).
 
         Returns
         -------
@@ -55,9 +55,10 @@ class main():
         参数
         ----
         code : str
-            基准代码或结构化字符串 (例如 'source-table-key').
+            指数代码, 别名, '字段-类别' 或 '数据源-字段-类别'.
         weight : Optional[Union[str, pd.DataFrame]]
-            如果基准是组合, 则应用的权重. 默认为 None.
+            组合权重字段. 默认为 None, 取等权均值.
+            指定权重时按 sum(r * sqrt(w)) / sum(w) 计算.
 
         返回
         ----

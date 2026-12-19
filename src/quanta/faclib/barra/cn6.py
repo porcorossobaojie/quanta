@@ -13,9 +13,7 @@ from ...libs.utils import dict_to_dataclass, doc_inherit, filter_class_attrs
 from ..barra._base import main as meta
 
 class main():
-    """
-    Implementation of Barra CN6 factor model. | Barra CN6 因子模型实现.
-    """
+    """Implementation of the Barra CN6 factor model | Barra CN6 因子模型实现"""
     _model_name = 'cn6'
     _base = meta
     finance = _base.finance
@@ -33,7 +31,7 @@ class main():
 
     @classmethod
     def _group(cls, dic: Dict[str, float]) -> pd.DataFrame:
-        """Aggregates weighted sub-factor groups | 聚合加权子因子组"""
+        """Compute the weighted sum without returning it | 计算子因子加权和, 当前未返回计算结果"""
         df = {i:getattr(cls, i)() * j for i,j in dic.items()}
         df = pd.concat(df, axis=1)
         df = df.groupby(df.columns.get_level_values(1), axis=1).sum(min_count=len(dic))
@@ -269,7 +267,25 @@ class main():
 
     @classmethod
     def summary(cls) -> Any:
-        """Builds the grouped factor summary structure | 构建分组因子汇总结构"""
+        """
+        =======================================================================
+        Organize CN6 factor methods by category and subgroup.
+
+        Returns
+        -------
+        object
+            Nested factor methods, not computed values. For example,
+            summary().volatility.beta.beta() evaluates beta.
+        -----------------------------------------------------------------------
+        按大类和子组组织 CN6 因子方法.
+
+        返回
+        ----
+        object
+            按层级组织的因子方法, 并非计算结果. 例如,
+            summary().volatility.beta.beta() 计算 Beta.
+        -----------------------------------------------------------------------
+        """
         def residual_volatility() -> pd.DataFrame:
             """Aggregates residual volatility sub-factors | 聚合残差波动率子因子"""
             return cls._group(cls._group_info['residual_volatility'])
@@ -368,14 +384,72 @@ class main():
         df: pd.DataFrame,
         factors_name: List[str] = ['size', 'non_size', 'beta', 'bm']
     ) -> pd.DataFrame:
-        """Neutralize a factor against Barra risk factors | 针对 Barra 风险因子对因子进行中性化"""
+        """
+        =======================================================================
+        Neutralize a factor against the selected Barra exposures.
+
+        Parameters
+        ----------
+        df : pd.DataFrame
+            Factor values indexed by date, with one column per security.
+        factors_name : List[str]
+            Factor methods to call. Defaults to:
+            size, non_size, beta, bm.
+
+        Returns
+        -------
+        pd.DataFrame
+            Cross-sectional regression residuals with l2=1e-7.
+        -----------------------------------------------------------------------
+        按指定的 Barra 风险因子对输入因子进行中性化.
+
+        参数
+        ----
+        df : pd.DataFrame
+            以日期为行, 证券代码为列的因子值.
+        factors_name : List[str]
+            参与回归的因子方法名, 默认为:
+            size, non_size, beta, bm.
+
+        返回
+        ----
+        pd.DataFrame
+            截面回归残差, l2=1e-7.
+        -----------------------------------------------------------------------
+        """
         factors = {i:getattr(cls,i)() for i in factors_name}
         x = df.stats.neutral(**factors, l2=1e-7).resid
         return x
 
     @classmethod
     def merge(cls, key: str) -> pd.DataFrame:
-        """Merges factor columns by a dotted key path | 按点分键路径合并因子列"""
+        """
+        =======================================================================
+        Merge the individual descriptors of a CN6 subgroup.
+
+        Parameters
+        ----------
+        key : str
+            Category and subgroup, e.g. 'volatility.residual_volatility'.
+
+        Returns
+        -------
+        pd.DataFrame
+            Composite scores from pd.f.merge(). The _group entry is excluded.
+        -----------------------------------------------------------------------
+        合并 CN6 子组中的各项因子.
+
+        参数
+        ----
+        key : str
+            大类和子组, 如 'volatility.residual_volatility'.
+
+        返回
+        ----
+        pd.DataFrame
+            由 pd.f.merge() 合成的因子得分, 不调用 _group.
+        -----------------------------------------------------------------------
+        """
         summary = cls.summary()
         keys = key.split('.')
         x = filter_class_attrs(getattr(getattr(summary, keys[0]), keys[1]))

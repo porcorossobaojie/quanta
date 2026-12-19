@@ -65,7 +65,7 @@ class main(meta):
         pd.DataFrame
             A MultiIndex DataFrame containing alpha, beta, and resid.
         -----------------------------------------------------------------------
-        共享基准收益率，滚动计算 alpha、beta 和未加权残差均方根。
+        共享基准收益率, 滚动计算 alpha, beta 和未加权残差均方根.
 
         参数
         ----
@@ -90,7 +90,7 @@ class main(meta):
         w = pd.tools.halflife(periods, halflife).astype('float32')
         fit = ret.stats.neutral(beta=market, neu_axis=0, w=w, periods=periods)
         # Share the benchmark and reduce residuals without expanding the 3-D panel.
-        # 市场收益率按日期共享，直接统计窗口残差，不展开三维矩阵。
+        # 市场收益率按日期共享, 直接统计窗口残差, 不展开三维矩阵.
         errors = fit.resid
         factors = {
             'alpha': fit.params.const,
@@ -160,7 +160,45 @@ class main(meta):
         bench: str = 'full',
         portfolio_type: str = 'astock'
     ) -> pd.DataFrame:
-        """Calculate historical sigma. | 计算历史残差波动率."""
+        """
+        =======================================================================
+        Calculate historical residual volatility (HSIGMA).
+
+        Parameters
+        ----------
+        periods : int
+            Lookback in trading days. Default is 252.
+        halflife : int, optional
+            Regression half-life. Defaults to periods // 4.
+        bench : str
+            Benchmark code. Default is 'full'.
+        portfolio_type : str
+            Asset type. Default is 'astock'.
+
+        Returns
+        -------
+        pd.DataFrame
+            Residual RMS neutralized against size and the default beta.
+        -----------------------------------------------------------------------
+        计算历史残差波动率 (HSIGMA).
+
+        参数
+        ----
+        periods : int
+            回看交易日数, 默认为 252.
+        halflife : int, optional
+            回归权重半衰期, 默认为 periods // 4.
+        bench : str
+            基准代码, 默认为 'full'.
+        portfolio_type : str
+            资产类型, 默认为 'astock'.
+
+        返回
+        ----
+        pd.DataFrame
+            对残差均方根剔除市值和默认参数下的 Beta 暴露后的结果.
+        -----------------------------------------------------------------------
+        """
         x = cls._beta(periods=periods, halflife=halflife, bench=bench, portfolio_type=portfolio_type).resid
         x = x.stats.neutral(me=cls.size(), beta=cls.beta()).resid
         return x
@@ -175,14 +213,15 @@ class main(meta):
     ) -> pd.DataFrame:
         """
         =======================================================================
-        Calculate the Daily Standard Deviation (DASTD).
+        Calculate the rolling weighted mean of squared daily return
+        deviations (DASTD). No square root is taken.
 
         Parameters
         ----------
         periods : int
             The lookback period.
         halflife : int, optional
-            The halflife for decay.
+            The half-life for both weighted means. Defaults to periods // 6.
         portfolio_type : str
             The portfolio type.
 
@@ -191,14 +230,15 @@ class main(meta):
         pd.DataFrame
             The calculated DASTD.
         -----------------------------------------------------------------------
-        计算日收益率标准差 (DASTD).
+        计算日收益率相对滚动加权均值的偏差平方, 再取滚动加权均值 (DASTD).
+        结果未开平方.
 
         参数
         ----
         periods : int
             回看窗口.
         halflife : int, 可选
-            半衰期.
+            两次加权平均的半衰期, 默认为 periods // 6.
         portfolio_type : str
             组合类型.
 
@@ -325,9 +365,9 @@ class main(meta):
         periods : int, optional
             Number of seasonal periods. Defaults to 5.
         window : int, optional
-            Window for rolling mean. Defaults to 252.
+            Trading days between seasonal observations. Default is 252.
         future : int, optional
-            Future period for rolling mean. Defaults to 21.
+            Length of each historical return window. Default is 21.
         portfolio_type : str
             The portfolio type.
 
@@ -343,9 +383,9 @@ class main(meta):
         periods : int, 可选
             季节性周期数. 默认为 5.
         window : int, 可选
-            滚动平均窗口. 默认为 252.
+            相邻季节性观测之间的交易日数, 默认为 252.
         future : int, 可选
-            未来滚动平均周期. 默认为 21.
+            每个历史同期收益窗口的长度, 默认为 21.
         portfolio_type : str
             组合类型.
 
@@ -380,7 +420,8 @@ class main(meta):
         industry_code : str, optional
             The industry classification code. Defaults to 'swl1_name'.
         mv_rebalance : bool, optional
-            Whether to rebalance by market value. Defaults to True.
+            Divide by the industry sum of square-root float caps.
+            The denominator includes the stock itself. Default is True.
 
         Returns
         -------
@@ -396,7 +437,7 @@ class main(meta):
         industry_code : str, 可选
             行业分类代码. 默认为 'swl1_name'.
         mv_rebalance : bool, 可选
-            是否按市值再平衡. 默认为 True.
+            是否除以行业内各股流通市值平方根之和. 分母包含个股自身, 默认为 True.
 
         返回
         ----
@@ -422,7 +463,37 @@ class main(meta):
     @classmethod
     @lru_cache(maxsize=4)
     def relative_strength(cls, periods: int = 252, shift: int = 11) -> pd.DataFrame:
-        """Calculate relative strength. | 计算相对强度."""
+        """
+        =======================================================================
+        Calculate relative strength.
+
+        Parameters
+        ----------
+        periods : int
+            Weighted lookback in trading days. Default is 252.
+        shift : int
+            Moving average length. Default is 11.
+
+        Returns
+        -------
+        pd.DataFrame
+            Smoothed values lagged by shift rows.
+        -----------------------------------------------------------------------
+        计算相对强度.
+
+        参数
+        ----
+        periods : int
+            加权回看交易日数, 默认为 252.
+        shift : int
+            移动平均窗口长度, 默认为 11.
+
+        返回
+        ----
+        pd.DataFrame
+            平滑后滞后 shift 行的因子值.
+        -----------------------------------------------------------------------
+        """
         w = pd.tools.halflife(periods, periods // 2)
         ret = flow.astock(cls.trade.returns).f.tradestatus()
         x = ret.gen.roll_weight(w)
@@ -481,7 +552,7 @@ class main(meta):
     @classmethod
     @lru_cache(maxsize=1)
     def market_leverage(cls) -> pd.DataFrame:
-        """Calculate market leverage. | 计算市场杠杆."""
+        """Calculate (market cap + long-term liabilities) / long-term liabilities | 计算 (总市值 + 非流动负债) / 非流动负债"""
         mv = flow.astock(cls.finance.val_mv) * 1e8
         long_liab = flow.astock.finance(cls.finance.long_liab, shift=4, periods=1).lag(0)
         x = (mv + long_liab) / long_liab
@@ -490,7 +561,7 @@ class main(meta):
     @classmethod
     @lru_cache(maxsize=1)
     def book_leverage(cls) -> pd.DataFrame:
-        """Calculate book leverage. | 计算账面杠杆."""
+        """Calculate book leverage using val_mv and long-term liabilities | 用 val_mv 和非流动负债计算账面杠杆"""
         mv = flow.astock(cls.finance.val_mv) * 1e8
         long_liab = flow.astock.finance(cls.finance.long_liab, shift=4, periods=1).lag(0)
         pb = flow.astock(cls.finance.val_mv)
@@ -614,13 +685,31 @@ class main(meta):
     @classmethod
     def _ttm_sum(cls, key: str) -> pd.DataFrame:
         """
-        ===========================================================================
-        Sum the four quarterly slots. Match the original groupby.sum() for an
-        empty group without changing the generic event sum's missing-value rule.
-        ---------------------------------------------------------------------------
-        最近四个自然季度求和. 仅在本因子层沿用原分组求和的全空组为零口径,
-        不改变通用事件窗口的缺失值规则.
-        ---------------------------------------------------------------------------
+        =======================================================================
+        Sum the last four calendar quarters.
+
+        Parameters
+        ----------
+        key : str
+            Financial field converted to quarterly values.
+
+        Returns
+        -------
+        pd.DataFrame
+            Missing sums are set to zero only in this factor helper.
+        -----------------------------------------------------------------------
+        汇总最近四个自然季度的数据.
+
+        参数
+        ----
+        key : str
+            需转换为单季值的财务字段名.
+
+        返回
+        ----
+        pd.DataFrame
+            仅在本因子方法中将缺失的求和结果填为零.
+        -----------------------------------------------------------------------
         """
         window = flow.astock.finance(key, shift=4, periods=4, quarter_adj=3)
         return window.sum(4).fillna(0.0)
@@ -637,7 +726,7 @@ class main(meta):
     @classmethod
     @lru_cache(maxsize=1)
     def gross_profit(cls) -> pd.DataFrame:
-        """Calculate gross profit. | 计算毛利润."""
+        """Scale trailing revenue less total operating cost by total assets | 近四季营业收入减营业总成本后除以总资产"""
         sales = cls._ttm_sum(cls.finance.oper_rev)
         cost = cls._ttm_sum(cls.finance.oper_cost)
         assets = flow.astock.finance(cls.finance.total_assets, shift=4, periods=1).lag(0)
@@ -659,13 +748,46 @@ class main(meta):
     @classmethod
     def _growth_slope(cls, key: str, periods: int, *, quarter_adj=False, absolute_mean=False) -> pd.DataFrame:
         """
-        ===========================================================================
-        Estimate a normalized quarterly slope with the original Barra settings.
-        Fit once per snapshot or expiry, retaining missing quarter positions.
-        ---------------------------------------------------------------------------
-        按快照和过期区间拟合标准化季度趋势. 保留缺季位置、五个有效观测门槛、
-        截距与斜率的岭惩罚, 以及归一化后转 float32 的计算顺序.
-        ---------------------------------------------------------------------------
+        =======================================================================
+        Fit a normalized slope once per financial snapshot or expiry interval.
+
+        Parameters
+        ----------
+        key : str
+            Financial field name.
+        periods : int
+            Number of calendar quarters, including gaps.
+        quarter_adj : bool or int
+            False keeps levels. Use 3 for quarterly flows.
+        absolute_mean : bool
+            Divide by the absolute mean instead of the signed mean.
+
+        Returns
+        -------
+        pd.DataFrame
+            Slopes retaining quarter gaps. At least five values are needed.
+            The fit uses float32 after normalization and an L2 penalty of
+            1e-7 on both the intercept and slope.
+        -----------------------------------------------------------------------
+        按财报快照及过期区间拟合归一化趋势斜率.
+
+        参数
+        ----
+        key : str
+            财务字段名.
+        periods : int
+            自然季度数, 缺季保留位置.
+        quarter_adj : bool or int
+            False 保留原值, 3 将年内累计值转为单季流量.
+        absolute_mean : bool
+            是否改用均值的绝对值作分母.
+
+        返回
+        ----
+        pd.DataFrame
+            保留缺季位置的斜率, 至少需要五个有效值. 归一化后转为 float32,
+            截距与斜率均使用 1e-7 的 L2 惩罚.
+        -----------------------------------------------------------------------
         """
         window = flow.astock.finance(key, shift=4, periods=periods, quarter_adj=quarter_adj)
         return window.slope(
@@ -699,7 +821,7 @@ class main(meta):
 
     @classmethod
     def ex_ep(cls) -> pd.DataFrame:
-        """Calculate expert profit. | 计算预期收益率."""
+        """Scale expected profit by market capitalization | 计算预期利润与总市值之比"""
         df = flow.astock.finance(cls.finance.expert_profit, shift=2).lag(0).fillna(0).f.tradestatus()
         mv = flow.astock(cls.finance.val_mv) * 1e8
         df = df / mv
@@ -723,7 +845,37 @@ class main(meta):
     @classmethod
     @lru_cache(maxsize=1)
     def long_relative_strength(cls, periods: int = 252 * 4, shift: int = 11) -> pd.DataFrame:
-        """Calculate long-term relative strength. | 计算长期相对强度."""
+        """
+        =======================================================================
+        Calculate long-term relative strength.
+
+        Parameters
+        ----------
+        periods : int
+            Weighted lookback in trading days. Default is 1008.
+        shift : int
+            Moving average length. Default is 11.
+
+        Returns
+        -------
+        pd.DataFrame
+            Smoothed values lagged by periods // 4 rows.
+        -----------------------------------------------------------------------
+        计算长期相对强度.
+
+        参数
+        ----
+        periods : int
+            加权回看交易日数, 默认为 1008.
+        shift : int
+            移动平均窗口长度, 默认为 11.
+
+        返回
+        ----
+        pd.DataFrame
+            平滑后滞后 periods // 4 行的因子值.
+        -----------------------------------------------------------------------
+        """
         w = pd.tools.halflife(periods, periods // 4)
         ret = flow.astock(cls.trade.returns).f.tradestatus()
         x = ret.gen.roll_weight(w)
@@ -733,7 +885,37 @@ class main(meta):
     @classmethod
     @lru_cache(maxsize=1)
     def long_historical_alpha(cls, periods: int = 252 * 4, shift: int = 11) -> pd.DataFrame:
-        """Calculate long-term historical alpha. | 计算长期历史阿尔法."""
+        """
+        =======================================================================
+        Calculate long-term historical alpha.
+
+        Parameters
+        ----------
+        periods : int
+            Weighted lookback in trading days. Default is 1008.
+        shift : int
+            Moving average length. Default is 11.
+
+        Returns
+        -------
+        pd.DataFrame
+            Smoothed values lagged by periods // 4 rows.
+        -----------------------------------------------------------------------
+        计算长期历史 Alpha.
+
+        参数
+        ----
+        periods : int
+            加权回看交易日数, 默认为 1008.
+        shift : int
+            移动平均窗口长度, 默认为 11.
+
+        返回
+        ----
+        pd.DataFrame
+            平滑后滞后 periods // 4 行的因子值.
+        -----------------------------------------------------------------------
+        """
         df = cls.historical_alpha()
         w = pd.tools.halflife(periods, periods // 4)
         x = df.gen.roll_weight(w)
@@ -743,7 +925,34 @@ class main(meta):
     @classmethod
     @lru_cache(maxsize=1)
     def ep_growth(cls, periods: int = 252 * 4) -> pd.DataFrame:
-        """Calculate EP growth. | 计算每股收益增长率."""
+        """
+        =======================================================================
+        Estimate the rolling time slope of profit_growth scaled by market cap.
+
+        Parameters
+        ----------
+        periods : int
+            Regression window in trading days. Default is 1008.
+
+        Returns
+        -------
+        pd.DataFrame
+            Slope after dividing the input by the 252-day mean market cap
+            with at least 63 observations.
+        -----------------------------------------------------------------------
+        计算市值调整后的净利润增长指标的滚动时间斜率.
+
+        参数
+        ----
+        periods : int
+            回归窗口的交易日数, 默认为 1008.
+
+        返回
+        ----
+        pd.DataFrame
+            先除以 252 日平均市值 (至少 63 个观测), 再对时间回归得到的斜率.
+        -----------------------------------------------------------------------
+        """
         growth = flow.astock(cls.finance.profit_growth)
         mv = flow.astock(cls.finance.val_mv)
         mv = mv.rolling(252, min_periods=63).mean()
@@ -755,7 +964,34 @@ class main(meta):
     @classmethod
     @lru_cache(maxsize=1)
     def op_growth(cls, periods: int = 252 * 4) -> pd.DataFrame:
-        """Calculate OP growth. | 计算经营收入增长率."""
+        """
+        =======================================================================
+        Estimate the rolling time slope of oper_growth scaled by market cap.
+
+        Parameters
+        ----------
+        periods : int
+            Regression window in trading days. Default is 1008.
+
+        Returns
+        -------
+        pd.DataFrame
+            Slope after dividing the input by the 252-day mean market cap
+            with at least 63 observations.
+        -----------------------------------------------------------------------
+        计算市值调整后的营业收入增长指标的滚动时间斜率.
+
+        参数
+        ----
+        periods : int
+            回归窗口的交易日数, 默认为 1008.
+
+        返回
+        ----
+        pd.DataFrame
+            先除以 252 日平均市值 (至少 63 个观测), 再对时间回归得到的斜率.
+        -----------------------------------------------------------------------
+        """
         growth = flow.astock(cls.finance.oper_growth)
         mv = flow.astock(cls.finance.val_mv)
         mv = mv.rolling(252, min_periods=252 // 4).mean()
@@ -766,6 +1002,6 @@ class main(meta):
 
     @classmethod
     def dp(cls) -> pd.DataFrame:
-        """Calculate dividend payout. | 计算股息支付."""
+        """Read the trailing dividend yield | 读取近十二个月股息率"""
         df = flow.astock(cls.finance.dividend)
         return df

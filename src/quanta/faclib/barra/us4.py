@@ -15,9 +15,7 @@ from._base import main as meta
 from quanta import flow
 
 class main():
-    """
-    Implementation of Barra USA4 factor model. | Barra USA4 因子模型实现.
-    """
+    """Implementation of the Barra USA4 factor model | Barra USA4 因子模型实现"""
     _model_name = 'us4'
     _base = meta
     finance = _base.finance
@@ -66,7 +64,8 @@ class main():
     ) -> pd.DataFrame:
         """
         =======================================================================
-        Calculate the momentum factor.
+        Calculate the lagged difference between weighted stock and
+        benchmark log returns.
 
         Parameters
         ----------
@@ -86,7 +85,7 @@ class main():
         pd.DataFrame
             The calculated momentum factor.
         -----------------------------------------------------------------------
-        计算动量因子.
+        计算个股与基准加权对数收益率之差, 再按短期空窗期滞后.
 
         参数
         ----
@@ -126,7 +125,41 @@ class main():
         portfolio_type: str = 'astock',
         **kwargs
     ) -> pd.DataFrame:
-        """Calculate residual volatility factor | 计算残差波动率因子"""
+        """
+        =======================================================================
+        Combine three residual volatility descriptors.
+
+        Parameters
+        ----------
+        periods : int
+            Lookback in trading days. Default is 252.
+        portfolio_type : str
+            Asset type. Default is 'astock'.
+        **kwargs : Any
+            Additional arguments passed only to hsigma().
+
+        Returns
+        -------
+        pd.DataFrame
+            0.74 * DASTD + 0.16 * CMRA + 0.10 * HSIGMA.
+        -----------------------------------------------------------------------
+        合成残差波动率因子.
+
+        参数
+        ----
+        periods : int
+            回看交易日数, 默认为 252.
+        portfolio_type : str
+            资产类型, 默认为 'astock'.
+        **kwargs : Any
+            仅传给 hsigma() 的附加参数.
+
+        返回
+        ----
+        pd.DataFrame
+            按 0.74, 0.16, 0.10 加权合成 DASTD, CMRA 和 HSIGMA.
+        -----------------------------------------------------------------------
+        """
         x = (
             0.74 * cls._base.dastd(periods=periods, portfolio_type=portfolio_type) +
             0.16 * cls._base.cmra(periods=periods, portfolio_type=portfolio_type) +
@@ -137,7 +170,7 @@ class main():
     @classmethod
     @lru_cache(maxsize=4)
     def liquidity(cls) -> pd.DataFrame:
-        """Calculate liquidity factor | 计算流动性因子"""
+        """Average monthly, quarterly and annual turnover factors | 取月度, 季度和年度换手因子的均值"""
         x = pd.concat([cls._base.month_turnover(), cls._base.quarter_turnover(), cls._base.annual_turnover()], axis=1)
         x = x.groupby(x.columns, axis=1).mean()
         return x
@@ -145,7 +178,7 @@ class main():
     @classmethod
     @lru_cache(maxsize=4)
     def earnings(cls) -> pd.DataFrame:
-        """Calculate earnings factor | 计算盈利因子"""
+        """Combine CP, EP and expected EP | 加权合成市现率倒数, 市盈率倒数和预期盈利收益率"""
         cp = cls._base.cp()
         ep = cls._base.ep()
         exep = cls._base.ex_ep()
@@ -155,7 +188,34 @@ class main():
     @classmethod
     @lru_cache(maxsize=4)
     def growth(cls, periods: int = 20) -> pd.DataFrame:
-        """Calculate growth factor | 计算成长因子"""
+        """
+        =======================================================================
+        Combine normalized quarterly profit and revenue trends.
+
+        Parameters
+        ----------
+        periods : int
+            Calendar quarters to retain. Default is 20.
+
+        Returns
+        -------
+        pd.DataFrame
+            0.24 times the profit slope plus 0.47 times the revenue slope.
+            The weights are not rescaled to sum to one.
+        -----------------------------------------------------------------------
+        合成单季净利润和营业收入的归一化趋势.
+
+        参数
+        ----
+        periods : int
+            保留的自然季度数, 默认为 20.
+
+        返回
+        ----
+        pd.DataFrame
+            净利润斜率乘以 0.24 加营业收入斜率乘以 0.47, 权重不再归一化.
+        -----------------------------------------------------------------------
+        """
         slope = cls._base._growth_slope
         net_profit = slope(cls.finance.net_profit, periods, quarter_adj=3, absolute_mean=True)
         oper_rev = slope(cls.finance.oper_rev, periods, quarter_adj=3, absolute_mean=True)
@@ -181,7 +241,39 @@ class main():
         df: pd.DataFrame,
         factors_name: List[str] = ['size', 'non_size', 'beta', 'bm', 'earnings', 'momentum']
     ) -> pd.DataFrame:
-        """Neutralize a factor against Barra risk factors | 针对 Barra 风险因子对因子进行中性化"""
+        """
+        =======================================================================
+        Neutralize a factor against the selected Barra exposures.
+
+        Parameters
+        ----------
+        df : pd.DataFrame
+            Factor values indexed by date, with one column per security.
+        factors_name : List[str]
+            Factor methods to call. Defaults to:
+            size, non_size, beta, bm, earnings, momentum.
+
+        Returns
+        -------
+        pd.DataFrame
+            Cross-sectional regression residuals with l2=1e-7.
+        -----------------------------------------------------------------------
+        按指定的 Barra 风险因子对输入因子进行中性化.
+
+        参数
+        ----
+        df : pd.DataFrame
+            以日期为行, 证券代码为列的因子值.
+        factors_name : List[str]
+            参与回归的因子方法名, 默认为:
+            size, non_size, beta, bm, earnings, momentum.
+
+        返回
+        ----
+        pd.DataFrame
+            截面回归残差, l2=1e-7.
+        -----------------------------------------------------------------------
+        """
         factors = {i:getattr(cls,i)() for i in factors_name}
         x = df.stats.neutral(**factors, l2=1e-7).resid
         return x
