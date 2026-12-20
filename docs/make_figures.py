@@ -695,7 +695,7 @@ def fig_neutral(art, extra):
     ax.grid(axis='y', visible=False)
     ax.set_xlim(min(-0.02, raw.min() * 1.25), max(0.02, raw.max() * 1.3))
     titles(ax, 'Industry tilts removed too',
-           f'{n["shape"]} x {n["n_factor"]} regressors in {n["sec"]:.1f}s (numba + einsum)')
+           f'{n["shape"]} x {n["n_factor"]} regressors (numba)')
     save(fig, 'neutralise.png')
 
 
@@ -799,8 +799,8 @@ def fig_workflow(art, extra):
 def fig_api_map(art, extra):
     cards = [
         ('pandas · gen', 'df.gen', [
-            'group(rule, order)', 'portfolio(ret, weight, shift)',
-            'weight(w_df, pct)', 'cut(right, left, rng, pct)',
+            'group(rule, order)', 'portfolio(returns, weight, shift)',
+            'weight(w_df, pct)', 'cut(right=40)',
             'd_cut(count, max_count, delay)', 'roll_weight(array)',
             'peaks(periods, top, bottom, median)'], TEAL),
         ('pandas · rollings', 'df.rollings(w)', [
@@ -809,10 +809,10 @@ def fig_api_map(art, extra):
             'ts_rank(pct=True)'], VIOLET),
         ('pandas · stats', 'df.stats', [
             'standard(method, rank, axis)', 'z(periods)',
-            'const(columns, prefix)', 'OLS(roll, returns)',
-            'neutral(**factors, resid)', 'expose(*xs, limit)'], '#6b5bd2'),
+            'const(columns, prefix)', 'OLS(roll=..., returns=...)',
+            'neutral(resid=True, **factors)', 'expose(*xs, limit)'], '#6b5bd2'),
         ('pandas · analysis / tools / db', 'df.analysis · tools · db', [
-            'sharpe(periods) · maxdown(iscumprod)', 'effective()',
+            'sharpe(iscumprod, periods) · maxdown(iscumprod)', 'effective()',
             'log(bias_adj) · shift(n)', 'fillna(fill_list) · array_roll(w)',
             'write(table) · write_parquet(path)'], BLUE),
         ('quanta.flow · data', 'flow.astock / afund / aindex', [
@@ -825,7 +825,7 @@ def fig_api_map(art, extra):
             'index_members(code, invert)', 'label(code) · expand()',
             'info(column)', 'at(start, end, head)'], AMBER),
         ('DataFrame.f · signal', 'f accessor', [
-            'ic(shift) · ir() · trend(periods)',
+            'ic(shift) · ir() · trend(periods)', 'event(periods, mask=...)',
             'port(ret) · test(shift) · chain(cash)',
             'corr(others) · expose(**factors)',
             'concept(label, how, expand)',
@@ -842,7 +842,7 @@ def fig_api_map(art, extra):
     CARD_W = (100 - 4 - GAP_X * (COLS - 1)) / COLS
     LINE_H = 2.05
     rows = [cards[i:i + COLS] for i in range(0, len(cards), COLS)]
-    heights = [[5.6 + len(c[2]) * LINE_H + 1.4 for c in row] for row in rows]
+    heights = [[6.8 + len(c[2]) * LINE_H + 1.4 for c in row] for row in rows]
     total = sum(max(h) for h in heights) + GAP_Y * (len(rows) - 1)
 
     fig = plt.figure(figsize=(15.6, total / 100 * 15.6 * 1.02 + 0.6))
@@ -850,9 +850,9 @@ def fig_api_map(art, extra):
     ax.set_xlim(0, 100)
     ax.set_ylim(0, total + 9)
     ax.axis('off')
-    ax.text(2, total + 6.6, 'The full function surface', fontsize=19, color=INK,
+    ax.text(2, total + 6.6, 'Selected APIs', fontsize=19, color=INK,
             fontweight='bold', fontfamily=EN, va='center')
-    ax.text(2, total + 2.2, '每一块都能单独调用: 有 config 就能读库, 有一个宽表就能做研究, 有一个策略类就能出委托单',
+    ax.text(2, total + 2.2, '上排: pandas 分析与存储接口    下排: 本地数据、股票池、因子与交易接口',
             fontsize=10, color=MUTED, fontfamily=CN, va='center')
 
     y_top = total
