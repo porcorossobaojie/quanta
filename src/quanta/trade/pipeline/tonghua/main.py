@@ -21,36 +21,48 @@ class main():
     """
 
     def __init__(self, broker: str) -> None:
-        """Initializes the pipeline with broker-specific settings | 用券商特定设置初始化管道"""
+        """Loads broker-specific settings and stores the broker name | 加载券商特定设置并保存券商名称"""
         [setattr(self, i,j) for i,j in getattr(config, broker).items()]
         self.broker = broker
 
     def read(self, path: str) -> pd.DataFrame:
         """
         =======================================================================
-        Reads a trade file and returns the settle columns.
+        Reads configured settlement columns from xls, xlsx or csv.
 
         Parameters
         ----------
         path : str
-            The file path (with or without extension).
+            File path with or without the configured settle suffix.
 
         Returns
         -------
         pd.DataFrame
-            The settle columns of the parsed file.
+            The configured self.settle columns in config order.
+
+        Notes
+        -----
+        xls is parsed as a GBK tab-separated CSV; xlsx uses read_excel and csv uses
+        read_csv. The configured dtype is appended when the path's last dotted part
+        does not equal it. Unsupported dtypes raise ValueError.
         -----------------------------------------------------------------------
-        读取交易文件并返回结算列.
+        从 xls, xlsx 或 csv 读取配置的结算列.
 
         参数
         ----
         path : str
-            文件路径 (可带或不带扩展名).
+            可带或不带配置 settle 后缀的文件路径.
 
         返回
         ----
         pd.DataFrame
-            解析文件的结算列.
+            按配置顺序返回 self.settle 的列.
+
+        说明
+        ----
+        xls 按 GBK 制表符分隔 CSV 解析; xlsx 使用 read_excel, csv 使用 read_csv.
+        路径最后一段点号后的内容不等于配置 dtype 时追加该扩展名.
+        不支持的 dtype 抛出 ValueError.
         -----------------------------------------------------------------------
         """
         data_mapping = {
@@ -71,23 +83,36 @@ class main():
     def write(self, df: pd.DataFrame, path: str) -> None:
         """
         =======================================================================
-        Writes an order DataFrame to a file in the broker format.
+        Writes an order DataFrame when the path lacks the configured order suffix.
 
         Parameters
         ----------
         df : pd.DataFrame
-            The order DataFrame to write.
+            Order DataFrame to write.
         path : str
-            The output file path (with or without extension).
+            Output path with or without the configured order suffix.
+
+        Notes
+        -----
+        If the path's last dotted part already equals self.order.dtype, this method
+        returns without writing. Otherwise it appends the dtype suffix, assigns the
+        configured order columns to df in place and writes xls/xlsx with to_excel or
+        csv with to_csv using GBK encoding. Unsupported dtypes raise ValueError.
         -----------------------------------------------------------------------
-        将订单 DataFrame 以券商格式写入文件.
+        当路径缺少配置订单后缀时写入订单 DataFrame.
 
         参数
         ----
         df : pd.DataFrame
             要写入的订单 DataFrame.
         path : str
-            输出文件路径 (可带或不带扩展名).
+            可带或不带配置订单后缀的输出路径.
+
+        说明
+        ----
+        如果路径最后一段点号后的内容已经等于 self.order.dtype, 本方法直接返回而不写入.
+        否则追加 dtype 后缀, 将配置的订单列原地赋给 df, 再用 to_excel 写入 xls/xlsx,
+        或用 to_csv 以 GBK 编码写入 csv. 不支持的 dtype 抛出 ValueError.
         -----------------------------------------------------------------------
         """
         data_mapping = {
@@ -101,5 +126,7 @@ class main():
         else:
             if path.split('.')[-1] != self.order.dtype:
                 path = '.'.join([path, self.order.dtype])
+                # Column mapping and writing are inside the suffix check.
+                # 列名映射与写入位于后缀判断内部.
                 df.columns = list(self.order.columns.values())
                 getattr(df, func[0])(path, **func[1])

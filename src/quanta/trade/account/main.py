@@ -30,13 +30,18 @@ class main:
     system = settings('trade').system
 
     def __init__(self, **kwargs: Any) -> None:
-        """Initializes account settings | 初始化账户设置"""
+        """Stores keyword settings as _key attributes and creates order/settle directories.
+        Requires strategy and name; pipeline, broker and init_assets are used by
+        later properties and settlement fallback.
+        | 将关键字设置保存为 _key 属性并创建订单/结算目录. 需要 strategy 与 name;
+        pipeline, broker 和 init_assets 供后续属性及结算回退使用.
+        """
         [setattr(self, f"_{i}", j) for i,j in kwargs.items()]
         self.__env_init__()
 
     @property
     def pipeline(self) -> Any:
-        """Returns the trading pipeline instance | 返回交易流水线实例"""
+        """Builds a new pipeline instance from _pipeline and _broker | 根据 _pipeline 和 _broker 构建新的流水线实例"""
         name = getattr(self, '_pipeline', None)
         x = getattr(pipeline, name)
         x = x(broker=self._broker)
@@ -44,7 +49,7 @@ class main:
 
     @property
     def portfolio_type(self) -> str:
-        """Returns the portfolio type (e.g., 'astock') | 返回组合类型"""
+        """Returns _portfolio_type or the astock prefix from data settings | 返回 _portfolio_type 或数据配置中的 astock 前缀"""
         x = getattr(self, '_portfolio_type', config.key.astock_code.split('_')[0])
         return x
 
@@ -73,31 +78,49 @@ class main:
     def settle(self, file_name_by_date: Optional[str] = None) -> pd.Series:
         """
         =======================================================================
-        Processes settlement data for a specific date or the most recent date.
+        Reads the newest settlement file and returns standardized positions.
 
         Parameters
         ----------
         file_name_by_date : Optional[str]
-            The settlement file name (usually a date string). If None, uses
-            the most recent file.
+            Reserved date selector. It does not choose the file: when the settle
+            directory contains any file, the lexicographically largest filename is
+            used. With an empty directory, None returns an empty fallback while a
+            provided value reaches max() on an empty list and raises ValueError.
 
         Returns
         -------
         pd.Series
-            A Series containing settled positions, indexed by standardized
-            asset codes.
+            Flow Series of standardized positions. Without files the fallback is an
+            empty Series for the latest trade day before today with cash _init_assets.
+
+        Notes
+        -----
+        The selected filename base is parsed as a date, shifted by time_bias and used
+        as the Series name. The first file column becomes the index and the next column
+        supplies positions. Null standardized codes are dropped, and the selected file
+        is read through self.pipeline.
         -----------------------------------------------------------------------
-        处理特定日期或最近日期的结算数据.
+        读取最新结算文件并返回标准化持仓.
 
         参数
         ----
         file_name_by_date : Optional[str]
-            结算文件名 (通常为日期字符串). 如果为 None, 则使用最近的文件.
+            预留的日期选择参数. 它不决定文件: 只要结算目录中存在文件, 就使用字典序
+            最大的文件名. 空目录且参数为 None 时返回空回退; 空目录且传入参数时会对
+            空列表调用 max() 并抛出 ValueError.
 
         返回
         ----
         pd.Series
-            包含已结算持仓的 Series, 以标准化的资产代码作为索引.
+            标准化持仓的流程 Series. 没有文件时, 回退为今日之前最近交易日,
+            cash 为 _init_assets 的空 Series.
+
+        说明
+        ----
+        所选文件名去掉扩展名后解析为日期, 加上 time_bias 后作为 Series 名称.
+        文件的第一个列作为索引, 下一个列作为持仓. 标准化后为空的代码会被删除;
+        所选文件通过 self.pipeline 读取.
         -----------------------------------------------------------------------
         """
         if file_name_by_date is None:
@@ -105,6 +128,8 @@ class main:
         else:
             file_name_by_date = [file_name_by_date]
         if len(file_name_by_date):
+            # The supplied argument does not select the file here.
+            # 此处未使用传入参数选择文件.
             file_name_by_date = max(self.__get_files_name__(self.__settle_path__)).split('.')[0]
             x = self.pipeline.read(str(self.__settle_path__ / file_name_by_date))
             x = x.set_index(x.columns[0])

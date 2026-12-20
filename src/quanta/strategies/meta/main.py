@@ -42,7 +42,16 @@ class main:
 
     @lru_cache(maxsize=4)
     def pool(self, index_members: Optional[str] = None) -> pd.Series:
-        """Builds the tradable pool from the factor with filters | 基于过滤条件从因子构建可交易股票池"""
+        """Builds the tradable pool from the factor with filters | 基于过滤条件从因子构建可交易股票池.
+
+        Takes the last row of factor().f.filtered(), optionally restricts it to
+        index_members first, drops NaN values and sorts by code. Cached by
+        quanta.libs.utils.lru_cache(maxsize=4); state changes do not invalidate
+        the cache.
+        | 取 factor().f.filtered() 的最后一行, 此前可按 index_members 限制,
+        删除 NaN 并按代码排序. 由 quanta.libs.utils.lru_cache(maxsize=4) 缓存;
+        状态变化不会使缓存失效.
+        """
         x = self.factor().f.filtered()
         if index_members is not None:
             x = x.f.index_members(index_members)
@@ -65,7 +74,42 @@ class main:
         return x
 
     def ensell(self, high_limit: bool = True) -> pd.Series:
-        """Determines sell candidates beyond the portfolio size | 确定超出组合规模的卖出候选"""
+        """
+        =======================================================================
+        Finds held positions to sell.
+
+        Only positive holdings present in the ranked pool are considered. A holding
+        is selected when its full-pool rank is strictly greater than
+        _portfolio_count + _portfolio_range. With high_limit=True, the position must
+        also have falsy tradestatus and close below high_limit.
+
+        Parameters
+        ----------
+        high_limit : bool
+            Apply the tradestatus and high_limit price filter. Default is True.
+
+        Returns
+        -------
+        pd.Series
+            Positive holdings selected for sale.
+        -----------------------------------------------------------------------
+        查找需要卖出的持仓.
+
+        只考虑在排名池中的正持仓. 当其全池排名严格大于
+        _portfolio_count + _portfolio_range 时选中. high_limit=True 时还要求
+        tradestatus 为假且 close 低于 high_limit.
+
+        参数
+        ----
+        high_limit : bool
+            是否应用 tradestatus 与 high_limit 价格过滤. 默认为 True.
+
+        返回
+        ----
+        pd.Series
+            被选中的正持仓.
+        -----------------------------------------------------------------------
+        """
         x = self.settle()
         lst = x[x.index.isin(self.ranker().index)]
         sells = lst[self.ranker(lst = lst.index) > (self.account._portfolio_count + self.account._portfolio_range)]
@@ -88,7 +132,52 @@ class main:
         low_limit: bool = True,
         index_member: Optional[str] = None
     ) -> pd.Series:
-        """Determines buy candidates ranked outside current holdings | 确定当前持仓之外的买入候选"""
+        """
+        =======================================================================
+        Finds buy candidates outside current holdings.
+
+        The ranked pool is sorted from best rank upward. With high_limit=True or
+        low_limit=True, candidates must have falsy tradestatus and close below
+        high_limit or above low_limit respectively. At most
+        _portfolio_count - held count non-held names are returned. index_member is
+        accepted for interface compatibility but is not used.
+
+        Parameters
+        ----------
+        high_limit : bool
+            Apply the high-limit filter. Default is True.
+        low_limit : bool
+            Apply the low-limit filter. Default is True.
+        index_member : str, optional
+            Accepted but unused by the current implementation.
+
+        Returns
+        -------
+        pd.Series
+            Selected rank values for buy candidates.
+        -----------------------------------------------------------------------
+        查找当前持仓之外的买入候选.
+
+        排名池按排名从优到劣排序. high_limit=True 或 low_limit=True 时, 候选还须
+        满足 tradestatus 为假, 且 close 分别低于 high_limit 或高于 low_limit.
+        最多返回 _portfolio_count - 当前持有数 个未持有标的. index_member 仅为接口
+        兼容保留, 当前实现未使用.
+
+        参数
+        ----
+        high_limit : bool
+            是否应用涨停过滤. 默认为 True.
+        low_limit : bool
+            是否应用跌停过滤. 默认为 True.
+        index_member : str, 可选
+            当前实现未使用, 仅为接口兼容保留.
+
+        返回
+        ----
+        pd.Series
+            买入候选的排名值.
+        -----------------------------------------------------------------------
+        """
         rank = self.ranker().sort_values()
         if high_limit:
             rank = rank[
@@ -115,49 +204,71 @@ class main:
     ) -> pd.DataFrame:
         """
         =======================================================================
-        Computes the target portfolio and generates trade signals.
+        Computes target shares and generates trade signals.
 
         Parameters
         ----------
         hold : Optional[pd.Series]
             Positions to keep. Default is None (from self.hold()).
         ensell : Optional[pd.Series]
-            Positions to sell. Default is None (from self.ensell()).
+            Accepted for interface compatibility and not used by this method.
+            Default is None.
         enbuy : Optional[pd.Series]
             Positions to buy. Default is None (from self.enbuy()).
         min_change : float
-            Minimum relative change to trigger a trade. Default is 0.5.
+            Threshold on abs(signal / settle.fillna(1)). For a new buy, the
+            denominator is 1 share, so the threshold is an absolute share
+            amount. Default is 0.5.
         extra_cash : float
             Extra cash added to the portfolio. Default is 0.
         weight : Optional[pd.Series]
-            Target weights. Default is None (equal weight).
+            Target weights aligned to hold.index.union(enbuy.index). Missing
+            weights raise ValueError; extra weights are ignored. Default is None
+            (equal membership weights).
 
         Returns
         -------
         pd.DataFrame
-            Rebalance result with settle, hope, signal, filter, and ranker.
+            Rebalance result with columns settle, hope, signal, filter and
+            ranker. filter contains NaN below the threshold; ranker is NaN for
+            codes outside the ranked pool.
+
+        Notes
+        -----
+        Cached by quanta.libs.utils.lru_cache(maxsize=4). Arguments must be
+        hashable; passing a Series for hold, ensell, enbuy or weight raises
+        TypeError. Cache entries are not invalidated by account/factor changes.
         -----------------------------------------------------------------------
-        计算目标投资组合并生成交易信号.
+        计算目标持股数量并生成交易信号.
 
         参数
         ----
         hold : Optional[pd.Series]
             保留的仓位. 默认为 None (来自 self.hold()).
         ensell : Optional[pd.Series]
-            卖出的仓位. 默认为 None (来自 self.ensell()).
+            仅为接口兼容保留, 本方法不使用. 默认为 None.
         enbuy : Optional[pd.Series]
             买入的仓位. 默认为 None (来自 self.enbuy()).
         min_change : float
-            触发交易的最小相对变动比例. 默认为 0.5.
+            判断 abs(signal / settle.fillna(1)) 的阈值. 新买入的分母为 1 股,
+            因此该阈值是绝对股数门槛. 默认为 0.5.
         extra_cash : float
             添加到投资组合的额外现金. 默认为 0.
         weight : Optional[pd.Series]
-            目标权重. 默认为 None (等权).
+            目标权重, 对齐到 hold.index.union(enbuy.index). 权重缺失时抛出
+            ValueError; 多余权重会被忽略. 默认为 None (等权).
 
         返回
         ----
         pd.DataFrame
             包含 settle, hope, signal, filter 和 ranker 的再平衡结果.
+            低于阈值的 filter 为 NaN; 不在排名池中的 ranker 为 NaN.
+
+        说明
+        ----
+        由 quanta.libs.utils.lru_cache(maxsize=4) 缓存. 参数必须可哈希;
+        为 hold, ensell, enbuy 或 weight 传入 Series 会抛出 TypeError.
+        账户或因子变化不会使缓存失效.
         -----------------------------------------------------------------------
         """
         hold = self.hold() if hold is None else hold

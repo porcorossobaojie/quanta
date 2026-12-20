@@ -2,104 +2,139 @@
 
 Summary
 -------
-    The `_pandas` module is the computational core of the `quanta` framework. 
-    It extends standard `pandas.DataFrame` and `pd.Series` with high-performance, 
-    vectorized functions tailored for quantitative finance.
-
-    By leveraging Pandas accessors, these tools integrate seamlessly into 
-    your existing data workflows.
+    `_pandas` is the computational core of the `quanta` framework. It extends
+    pandas.DataFrame and pandas.Series with accessors for generation and grouping,
+    rolling windows, statistics and regression, performance analysis, persistence
+    and array helpers. Importing quanta or this package scans subpackage
+    directories and imports each <name>.main; accessors and pd.db / pd.tools
+    bindings are registered as a side effect. A failed subpackage import is
+    printed and does not stop the remaining imports.
 
 Module Structure
 ----------------
-    The module is organized into specialized accessors:
 
-    I   gen/ (Generation)
-        Tools for portfolio construction and signal processing.
-        -- `.gen.group()`: Efficient multi-factor binning and ranking.
-        -- `.gen.portfolio()`: Grouped return calculation with shift/lag support.
+```text
+_pandas/
+├── __init__.py              # Discover subpackages and import their main modules
+├── analysis/
+│   ├── main.py              # Register Series.analysis and DataFrame.analysis
+│   └── README.md            # Performance analysis reference
+├── db/
+│   ├── main.py              # Register pd.db and DataFrame.db
+│   └── README.md            # Persistence reference
+├── gen/
+│   ├── main.py              # Register DataFrame.gen and Series.gen
+│   └── README.md            # Generation and grouping reference
+├── rollings/
+│   ├── main.py              # Register Series.rollings and DataFrame.rollings
+│   └── README.md            # Rolling window reference
+├── stats/
+│   ├── main.py              # Register DataFrame.stats and Series.stats
+│   └── README.md            # Statistics and regression reference
+└── tools/
+    ├── main.py              # Register DataFrame.tools, Series.tools and pd.tools
+    └── README.md            # Alignment, shift, log and array helpers
+```
 
-    II  rollings/ (Time-Series)
-        High-performance rolling window operations.
-        -- `.rollings(w).max(n).mean()`: Retrieves mean of the top N values in a rolling window.
-        -- `.rollings(w).ts_rank()`: Calculates time-series percentage rank.
+    Full file trees, signatures and API indexes:
+    [analysis](analysis/README.md), [db](db/README.md), [gen](gen/README.md),
+    [rollings](rollings/README.md), [stats](stats/README.md), [tools](tools/README.md).
 
-    III stats/ (Statistics)
-        Statistical modeling and factor preparation.
-        -- `.stats.neutral()`: Multi-variate linear regression for neutralization.
-        -- `.stats.standard()`: Gaussian or uniform cross-sectional standardization.
+Public API
+----------
 
-    IV  analysis/ (Performance)
-        Strategy evaluation and risk metrics.
-        -- `.analysis.maxdown()`: Calculates detailed maximum drawdown statistics.
-        -- `.analysis.sharpe()`: Annualized Sharpe ratio calculation.
+    Accessors are registered when the package is imported. This table lists entry
+    points; method signatures, defaults and API indexes are in the linked subpackage
+    READMEs. Full file trees and per-file APIs live there as well.
 
-    V   db/ & tools/ (Utilities)
-        Infrastructure and data cleaning.
-        -- `.db.write()`: Direct DataFrame persistence to DuckDB/MySQL.
-        -- `.tools.log()`: Sign-preserved logarithmic transformation.
-
-Core Interface Examples
------------------------
-    I   Factor Neutralization & Standardization:
-        
-        # Standardize and neutralize factor against industry and size
-        factor = df.stats.standard().stats.neutral(industry=ind_df, size=size_df).resid
-
-    II  Rolling Window Analysis:
-
-        # Get the mean of the top 3 volume days over a 21-day rolling window
-        top_vol = df.rollings(21).max(3).mean()
+```text
+DataFrame.gen       group, weight, portfolio, group_return, cut, d_cut,        Generation, grouping and portfolio returns
+                        roll_weight, peaks
+Series.gen          roll_weight(weight_array, fillna)                          Rolling weighted mean
+DataFrame.stats     standard, const, OLS, neutral, expose, z                   Standardization, regression and neutralization
+Series.stats        standard, const, z                                         Series standardization, constants and z-scores
+DataFrame.rollings  rollings(window, min_periods).max(count)/min(count);       Rolling window reductions and rank
+                        chained mean/std/sum/apply/values; ts_rank(pct)
+Series.rollings     rollings(window, min_periods).ts_rank(pct)                 Series rolling operations; max/min currently raise AttributeError
+DataFrame.analysis  maxdown(iscumprod), sharpe(iscumprod, periods),            Drawdown, Sharpe and linearity
+                        effective()
+Series.analysis     maxdown(iscumprod), sharpe(iscumprod, periods)             Series drawdown and Sharpe
+DataFrame.db        write(table, if_exists, index, log), write_parquet(path,   Database and Parquet persistence
+                        file_name, log)
+pd.db               configured facade                                          Database facade from quanta.libs.db
+DataFrame.tools     fillna(fill_list), shift(n), log(bias_adj, abs_adj),       Alignment, shift, log and array helpers
+                        array_roll(periods)
+Series.tools        log(bias_adj, abs_adj)                                     Sign-preserved log
+pd.tools            halflife, array_roll                                       Static helper functions
+DataFrame.f         event(periods, *, mask, threshold, min_periods)            Event windows from gen/event
+```
 
 ---
 
-# 专业分析扩展 (中文版)
+# 专业分析扩展 (Pandas)
 
 概要
 ----
-    `_pandas` 模块是 `quanta` 框架的计算核心. 它通过高性能的向量化函数
-    扩展了标准 `pandas.DataFrame` 和 `pd.Series`, 专门针对量化金融场景
-    进行了优化.
-
-    通过利用 Pandas Accessor 机制, 这些工具可以无缝集成到您现有的数据
-    处理流中.
+    `_pandas` 是 `quanta` 框架的计算核心. 它通过访问器扩展
+    pandas.DataFrame 和 pandas.Series, 提供生成与分组, 滚动窗口, 统计与回归,
+    绩效分析, 持久化及数组辅助功能. 导入 quanta 或本包时, 会扫描子包目录并
+    逐个导入 <name>.main; 访问器及 pd.db / pd.tools 绑定随之注册. 单个子包
+    导入失败会打印错误, 不影响其余子包.
 
 模块结构
 --------
-    该模块按专用的访问器进行组织:
 
-    I   gen/ (生成工具)
-        用于投资组合构建和信号处理的工具.
-        -- `.gen.group()`: 高效的多因子分箱与排名.
-        -- `.gen.portfolio()`: 支持位移和滞后的分组收益计算.
+```text
+_pandas/
+├── __init__.py              # 发现子包并导入各自的 main 模块
+├── analysis/
+│   ├── main.py              # 注册 Series.analysis 和 DataFrame.analysis
+│   └── README.md            # 绩效分析说明
+├── db/
+│   ├── main.py              # 注册 pd.db 和 DataFrame.db
+│   └── README.md            # 持久化说明
+├── gen/
+│   ├── main.py              # 注册 DataFrame.gen 和 Series.gen
+│   └── README.md            # 生成与分组说明
+├── rollings/
+│   ├── main.py              # 注册 Series.rollings 和 DataFrame.rollings
+│   └── README.md            # 滚动窗口说明
+├── stats/
+│   ├── main.py              # 注册 DataFrame.stats 和 Series.stats
+│   └── README.md            # 统计与回归说明
+└── tools/
+    ├── main.py              # 注册 DataFrame.tools, Series.tools 和 pd.tools
+    └── README.md            # 对齐, 位移, 对数及数组辅助说明
+```
 
-    II  rollings/ (时序运算)
-        高性能滚动窗口操作.
-        -- `.rollings(w).max(n).mean()`: 获取滚动窗口内的前 N 个最大值的均值.
-        -- `.rollings(w).ts_rank()`: 计算时间序列百分比排名.
+    完整文件树, 签名和接口索引见:
+    [analysis](analysis/README.md), [db](db/README.md), [gen](gen/README.md),
+    [rollings](rollings/README.md), [stats](stats/README.md), [tools](tools/README.md).
 
-    III stats/ (统计建模)
-        统计建模与因子预处理.
-        -- `.stats.neutral()`: 用于因子中性化的多元线性回归.
-        -- `.stats.standard()`: 高斯或均匀分布的横截面标准化.
+公开接口
+--------
 
-    IV  analysis/ (绩效分析)
-        策略评估与风险指标.
-        -- `.analysis.maxdown()`: 计算详细的最大回撤统计数据.
-        -- `.analysis.sharpe()`: 年化夏普比率计算.
+    访问器在导入本包时注册. 下表只列出入口; 方法签名, 默认值和接口索引见链接的
+    子包 README. 完整文件树和逐文件接口也在各子包 README 中.
 
-    V   db/ & tools/ (实用工具)
-        基础设施与数据清洗.
-        -- `.db.write()`: 将 DataFrame 直接持久化至 DuckDB/MySQL.
-        -- `.tools.log()`: 符号保留的对数变换.
-
-核心接口示例
-------------
-    I   因子中性化与标准化:
-        
-        # 对因子进行标准化, 并针对行业和市值进行中性化处理
-        factor = df.stats.standard().stats.neutral(industry=ind_df, size=size_df).resid
-
-    II  滚动窗口分析:
-
-        # 获取 21 日滚动窗口内成交量最大的 3 个交易日的平均值
-        top_vol = df.rollings(21).max(3).mean()
+```text
+DataFrame.gen       group, weight, portfolio, group_return, cut, d_cut,        生成, 分组与组合收益
+                        roll_weight, peaks
+Series.gen          roll_weight(weight_array, fillna)                          滚动加权均值
+DataFrame.stats     standard, const, OLS, neutral, expose, z                   标准化, 回归与中性化
+Series.stats        standard, const, z                                         Series 标准化, 常数因子与 z 分数
+DataFrame.rollings  rollings(window, min_periods).max(count)/min(count);       滚动窗口聚合与排名
+                        chained mean/std/sum/apply/values; ts_rank(pct)
+Series.rollings     rollings(window, min_periods).ts_rank(pct)                 Series 滚动操作; 当前 max/min 会抛 AttributeError
+DataFrame.analysis  maxdown(iscumprod), sharpe(iscumprod, periods),            回撤, 夏普与线性得分
+                        effective()
+Series.analysis     maxdown(iscumprod), sharpe(iscumprod, periods)             Series 回撤与夏普
+DataFrame.db        write(table, if_exists, index, log), write_parquet(path,   数据库与 Parquet 持久化
+                        file_name, log)
+pd.db               configured facade                                          quanta.libs.db 的数据库门面
+DataFrame.tools     fillna(fill_list), shift(n), log(bias_adj, abs_adj),       对齐, 位移, 对数与数组辅助
+                        array_roll(periods)
+Series.tools        log(bias_adj, abs_adj)                                     符号保留对数
+pd.tools            halflife, array_roll                                       静态辅助函数
+DataFrame.f         event(periods, *, mask, threshold, min_periods)            gen/event 的事件窗口
+```
