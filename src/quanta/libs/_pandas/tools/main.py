@@ -18,11 +18,11 @@ MODULE_DIR = __name__.split('.')[-2]
 class main():
     """
     ===========================================================================
-    Pandas DataFrame accessor for utility tools, including data filling,
-    shifting, logarithmic transformations, and array rolling.
+    Pandas DataFrame accessor for utility tools: fillna, shift, log and
+    array_roll. array_roll passes DataFrame.values to the NumPy helper.
     ---------------------------------------------------------------------------
-    用于实用工具的 Pandas DataFrame 访问器, 包括数据填充, 移动, 对数变换和数组
-    滚动.
+    用于实用工具的 Pandas DataFrame 访问器, 提供 fillna, shift, log 和
+    array_roll. array_roll 将 DataFrame.values 传给 NumPy 辅助函数.
     ---------------------------------------------------------------------------
     """
 
@@ -87,9 +87,9 @@ class main():
 class class_obj:
     """
     ===========================================================================
-    Static utility class registered to Pandas for standalone tool access.
+    Static helper class bound to pd.tools. It exposes halflife and array_roll.
     ---------------------------------------------------------------------------
-    注册到 Pandas 的静态工具类, 用于独立工具访问.
+    绑定到 pd.tools 的静态辅助类, 提供 halflife 和 array_roll.
     ---------------------------------------------------------------------------
     """
     halflife = staticmethod(halflife)

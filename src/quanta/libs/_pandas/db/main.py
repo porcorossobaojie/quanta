@@ -10,18 +10,21 @@ from typing import Literal, Optional, Any
 from ...db.main import main as db
 
 MODULE_DIR = __name__.split('.')[-2]
-# Registering the db main instance directly to pandas for generic access
+# Register the configured database facade as pd.db.
+# 将配置的数据库门面注册为 pd.db.
 setattr(pd, MODULE_DIR, db())
+# Initialize the engine environment at import. | 导入时初始化引擎环境.
 db.__env_init__()
 
 @pd.api.extensions.register_dataframe_accessor(MODULE_DIR)
 class main:
     """
     ===========================================================================
-    Pandas DataFrame accessor for database operations, allowing direct writing
-    of DataFrames to the configured database.
+    Pandas DataFrame accessor for persistence operations. It writes to the
+    configured database through its engine or directly to Parquet files.
     ---------------------------------------------------------------------------
-    用于数据库操作的 Pandas DataFrame 访问器, 允许将 DataFrame 直接写入配置的数据库.
+    用于持久化操作的 Pandas DataFrame 访问器. 可通过配置的数据库引擎写入表,
+    也可直接写入 Parquet 文件.
     ---------------------------------------------------------------------------
     """
 
@@ -39,7 +42,9 @@ class main:
     ) -> None:
         """
         =======================================================================
-        Writes the DataFrame to a database table.
+        Writes the DataFrame to a configured database table through the
+        engine's write method. Table creation and type handling depend on the
+        configured engine.
 
         Parameters
         ----------
@@ -50,16 +55,17 @@ class main:
         index : bool
             Whether to write the DataFrame index as a column. Default is False.
         log : bool
-            Whether to log the operation details. Default is True.
+            Whether to print the write summary. Default is True.
         **kwargs : Any
-            Additional keyword arguments for the database engine's write
+            Additional settings forwarded to the configured engine's write
             method.
 
         Returns
         -------
         None
         -----------------------------------------------------------------------
-        将 DataFrame 写入数据库表.
+        通过引擎写入方法将 DataFrame 写入配置的数据库表.
+        建表及类型处理方式取决于配置的引擎.
 
         参数
         ----
@@ -70,9 +76,9 @@ class main:
         index : bool
             是否将 DataFrame 索引作为一列写入. 默认为 False.
         log : bool
-            是否记录操作详情. 默认为 True.
+            是否打印写入摘要. 默认为 True.
         **kwargs : Any
-            传递给数据库引擎写入方法的附加关键字参数.
+            传给配置引擎写入方法的附加设置.
 
         返回
         ----
@@ -89,31 +95,34 @@ class main:
     ) -> None:
         """
         =======================================================================
-        Writes the DataFrame to a parquet file under the given path.
+        Writes the DataFrame with pandas.to_parquet. The destination directory
+        is created if needed and a missing .parquet suffix is appended to
+        file_name.
 
         Parameters
         ----------
         path : str
-            The destination directory for the parquet file.
+            Destination directory; created if missing.
         file_name : str, optional
-            The parquet file name; defaults to 'data_0' when None.
+            File name; defaults to 'data_0' when None.
         log : bool
-            Whether to log the operation details. Default is True.
+            Whether to print the write summary. Default is True.
 
         Returns
         -------
         None
         -----------------------------------------------------------------------
-        将 DataFrame 写入指定路径下的 parquet 文件.
+        使用 pandas.to_parquet 写入 DataFrame. 输出目录不存在时自动创建,
+        file_name 缺少 .parquet 后缀时自动补全.
 
         参数
         ----
         path : str
-            parquet 文件的输出目录.
+            目标目录; 不存在时创建.
         file_name : str, optional
-            parquet 文件名; 为 None 时默认为 'data_0'.
+            文件名; 为 None 时默认 'data_0', 缺少后缀时自动补全.
         log : bool
-            是否记录操作详情. 默认 True.
+            是否打印写入摘要. 默认 True.
 
         返回
         ----

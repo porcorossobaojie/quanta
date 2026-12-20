@@ -20,44 +20,61 @@ def weight(df: pd.DataFrame, w_df: Optional[pd.DataFrame] = None,
            fillna: bool = True, pct: bool = True) -> pd.DataFrame:
     """
     ===========================================================================
-    Applies weights to a DataFrame, supporting forward-filling and
-    normalization.
+    Weights a DataFrame row by row. With w_df=None, uses equal weights: pct=True
+    divides by the non-null cell count, and pct=False returns df unchanged.
 
     Parameters
     ----------
     df : pd.DataFrame
         The DataFrame to be weighted.
-    w_df : Optional[pd.DataFrame]
-        The DataFrame of weights. Default is None.
+    w_df : pd.DataFrame, optional
+        Weight table. None uses equal weights. When provided, it is aligned to df
+        by index and columns; NaN cells in df are masked out.
     fillna : bool
-        Whether to forward-fill weights to match the index of df.
-        Default is True.
+        If True, align weight rows to df.index by forward-filling whole rows,
+        not cells within existing rows. Default is True.
     pct : bool
-        If True, normalizes weights to sum to 1 across columns.
-        Default is True.
+        If True, normalize valid weights by their row sum (nansum) before
+        multiplication; with w_df=None this is equal weighting by non-null count.
+        If False, use the supplied weights and return df unchanged when w_df is
+        None. Default is True.
 
     Returns
     -------
     pd.DataFrame
-        The weighted DataFrame.
+        Weighted DataFrame with the same index and columns as df.
+
+    Notes
+    -----
+    Weights are masked where df is NaN. A missing weight on an otherwise non-null
+    cell yields NaN in the result. A zero weight sum can produce non-finite values.
     ---------------------------------------------------------------------------
-    将权重应用于 DataFrame, 支持前向填充和归一化.
+    按行对 DataFrame 加权. w_df=None 时使用等权: pct=True 时除以非空单元格数,
+    pct=False 时原样返回 df.
 
     参数
     ----
     df : pd.DataFrame
         要加权的 DataFrame.
-    w_df : Optional[pd.DataFrame]
-        权重 DataFrame. 默认为 None.
+    w_df : pd.DataFrame, 可选
+        权重表. None 表示等权. 提供时按 df 的索引和列对齐; df 为 NaN 的位置会被遮蔽.
     fillna : bool
-        是否前向填充权重以匹配 df 的索引. 默认为 True.
+        为 True 时按整行将权重延续到 df.index, 不填补已有行内的缺失值.
+        默认为 True.
     pct : bool
-        如果为 True, 则将权重归一化为行总和为 1. 默认为 True.
+        为 True 时先按有效权重的行和 (nansum) 归一化再相乘; w_df=None 时相当于
+        按非空个数等权. 为 False 时使用原权重; w_df=None 时原样返回 df.
+        默认为 True.
 
     返回
     ----
     pd.DataFrame
-        加权后的 DataFrame.
+        与 df 同索引和列名的加权 DataFrame.
+
+    说明
+    ----
+    权重在 df 为 NaN 的位置被遮蔽. 非空位置缺少权重时结果为 NaN.
+    权重和为零时可能产生非有限值.
     ---------------------------------------------------------------------------
     """
     if w_df is not None:
@@ -87,54 +104,76 @@ def cut(
 ) -> pd.DataFrame:
     """
     ===========================================================================
-    Selects a slice of a DataFrame based on rank with a hysteresis
-    mechanism to reduce turnover.
+    Selects a boolean slice of a DataFrame by cross-sectional rank, using
+    hysteresis to reduce turnover.
 
     Parameters
     ----------
     df_obj : pd.DataFrame
-        The input DataFrame (e.g., factor values).
-    left : Union[int, float]
-        The lower bound of the target rank range.
-    right : Union[int, float]
-        The upper bound of the target rank range.
-    rng_left : Union[int, float]
-        The buffer range on the left for hysteresis.
-    rng_right : Union[int, float]
-        The buffer range on the right for hysteresis.
+        Input values to rank row by row.
+    left : int or float
+        Lower bound of the inclusive initial rank range.
+    right : int or float
+        Upper bound of the inclusive initial rank range.
+    rng_left : int or float
+        Left hysteresis extension for previously selected assets.
+    rng_right : int or float
+        Right hysteresis extension for previously selected assets.
     pct : bool
-        Whether ranks are calculated as percentages. Default is True.
+        Whether ranks are percentages. Default is True.
     ascending : bool
-        The sort order for ranking. Default is False.
+        Whether lower values receive lower ranks. Default is False (higher values
+        receive lower ranks).
 
     Returns
     -------
     pd.DataFrame
-        A boolean DataFrame indicating selected assets.
+        Boolean selection for each date and asset.
+
+    Notes
+    -----
+    The first row selects rank in [left, right]. Later rows retain previous picks
+    while rank stays in [left - rng_left, right + rng_right]. The target count is
+    right - left when pct=False, or int((right - left) * non-null count) when
+    pct=True. Shortfalls are filled from rank >= left, best rank first; excess
+    held assets keep the best target-count ranks. Missing values are not selected.
+    The accessor is cut(right, rng_right, left, rng_left, pct=False,
+    ascending=False); the standalone function uses
+    cut(df_obj, left, right, rng_left, rng_right, pct=True, ascending=False).
     ---------------------------------------------------------------------------
-    基于带有迟滞机制的排名选择 DataFrame 的切片, 以减少换手率.
+    按横截面排名选择 DataFrame 的布尔切片, 使用迟滞以减少换手.
 
     参数
     ----
     df_obj : pd.DataFrame
-        输入 DataFrame (例如因子值).
-    left : Union[int, float]
-        目标排名范围的下界.
-    right : Union[int, float]
-        目标排名范围的上界.
-    rng_left : Union[int, float]
-        左侧迟滞缓冲范围.
-    rng_right : Union[int, float]
-        右侧迟滞缓冲范围.
+        待逐行排名的输入值.
+    left : int 或 float
+        初始排名范围的下界, 包含该边界.
+    right : int 或 float
+        初始排名范围的上界, 包含该边界.
+    rng_left : int 或 float
+        已选资产的左侧迟滞扩展量.
+    rng_right : int 或 float
+        已选资产的右侧迟滞扩展量.
     pct : bool
-        排名是否以百分比计算. 默认为 True.
+        排名是否为百分比. 默认为 True.
     ascending : bool
-        排名的排序顺序. 默认为 False.
+        数值较小时是否获得较小排名. 默认为 False (较大值获得较小排名).
 
     返回
     ----
     pd.DataFrame
-        指示所选资产的布尔值 DataFrame.
+        每个日期和资产对应的布尔选择.
+
+    说明
+    ----
+    首行选择排名位于 [left, right] 的资产. 后续行在排名仍位于
+    [left - rng_left, right + rng_right] 时保留已选资产. 目标数量在
+    pct=False 时为 right - left, 在 pct=True 时为
+    int((right - left) * 非空数量). 不足时从排名 >= left 的资产中按排名从优补足;
+    超出时保留排名最优的目标数量已选资产. 缺失值不会被选中.
+    访问器签名为 cut(right, rng_right, left, rng_left, pct=False, ascending=False);
+    独立函数签名为 cut(df_obj, left, right, rng_left, rng_right, pct=True, ascending=False).
     ---------------------------------------------------------------------------
     """
     role = right - left
@@ -164,42 +203,62 @@ def d_cut(
 ) -> pd.DataFrame:
     """
     ===========================================================================
-    Dynamic top-N selection with a mandatory holding period and buffer zone
-    to reduce turnover.
+    Dynamically selects top-N assets with a holding period and buffer zone to
+    reduce turnover.
 
     Parameters
     ----------
     df_obj : pd.DataFrame
-        The input factor DataFrame.
-    count : Union[int, List[int]]
-        The maximum number of picks, either constant or per-period.
-    max_count : Union[int, List[int]]
-        The buffer count allowed beyond count, either constant or per-period.
+        Factor values; rows are periods and columns are assets.
+    count : int or List[int]
+        Target selection count, constant or per-period. Selected count can exceed
+        this value through retention and forced holds.
+    max_count : int or List[int]
+        Retention buffer beyond count, constant or per-period. A previously
+        selected asset is retained while rank <= count + max_count.
     delay : int
-        The minimum holding periods for newly selected assets.
+        Holding window for the forced-hold rule. A previously selected asset is
+        forced to remain selected while it appears in at least one but fewer than
+        delay of the previous delay result rows.
 
     Returns
     -------
     pd.DataFrame
-        DataFrame with ranks for selected assets and 0 otherwise.
+        Full cross-sectional ranks for selected assets and 0 otherwise. Rank 1 is
+        the largest current factor value.
+
+    Notes
+    -----
+    If fewer than count assets are currently selected, the shortfall is filled
+    from unselected finite assets by their rank among those candidates. Only
+    finite current factor values can remain selected. The accessor defaults delay
+    to 1; this standalone function requires delay.
     ---------------------------------------------------------------------------
-    带强制持有期和缓冲区的动态 Top-N 选择, 以降低换手率.
+    带持有期和缓冲区动态选择 Top-N 资产, 以减少换手.
 
     参数
     ----
     df_obj : pd.DataFrame
-        输入的因子 DataFrame.
-    count : Union[int, List[int]]
-        最大选择数量, 可为常量或按周期变化的列表.
-    max_count : Union[int, List[int]]
-        count 之上允许的缓冲区数量, 可为常量或按周期变化的列表.
+        因子值; 行是周期, 列是资产.
+    count : int 或 List[int]
+        目标选择数量, 可为常量或按周期变化. 通过保留和强制持有, 实际选中数可超过该值.
+    max_count : int 或 List[int]
+        count 之上的保留缓冲区, 可为常量或按周期变化. 已选资产在
+        rank <= count + max_count 时保留.
     delay : int
-        新入选资产的最小持有周期数.
+        强制持有规则的持有窗口. 已选资产在前 delay 个结果行中出现至少一次但少于
+        delay 次时, 强制保持选中.
 
     返回
     ----
     pd.DataFrame
-        选中资产返回排名值, 其余为 0 的 DataFrame.
+        选中资产返回完整横截面排名, 其余为 0. 排名 1 对应当前最大因子值.
+
+    说明
+    ----
+    当前选中数少于 count 时, 从有限且未选中的候选资产中按候选内排名补足.
+    只有当前因子值有限的资产才能保持选中. 访问器默认 delay=1;
+    独立函数必须传入 delay.
     ---------------------------------------------------------------------------
     """
     val = df_obj.values.copy()
@@ -243,38 +302,52 @@ def roll_weight(
 ) -> pd.DataFrame:
     """
     ===========================================================================
-    Calculates a rolling weighted average of a DataFrame using a specified
-    weight array.
+    Calculates a rolling weighted average using weights ordered from oldest to
+    newest. The first window-1 output rows are NaN.
 
     Parameters
     ----------
     df_obj : pd.DataFrame
-        The input DataFrame.
-    weight_array : Union[List, np.ndarray, pd.Series]
-        The array of weights to be applied to the rolling window.
-    fillna : Union[int, float]
-        The value used to fill NaN cells before weighting. Default is 0.
+        Input time series.
+    weight_array : List, np.ndarray or pd.Series
+        Weights for each row of the window, ordered oldest to newest.
+    fillna : int, float or None
+        Value used to fill NaN cells in the numerator. Default is 0. If None,
+        NaNs remain and any window containing one produces a NaN numerator.
 
     Returns
     -------
     pd.DataFrame
-        The rolling weighted average DataFrame.
+        Rolling weighted averages with the input index and columns. The Series
+        accessor returns a Series.
+
+    Notes
+    -----
+    The denominator sums weights only for originally non-null cells, while the
+    numerator uses df.fillna(fillna). A non-zero fillna therefore changes the
+    numerator without adding its weight to the denominator.
     ---------------------------------------------------------------------------
-    使用指定的权重数组计算 DataFrame 的滚动加权平均值.
+    使用从旧到新的权重数组计算滚动加权平均值. 前 window-1 行输出为 NaN.
 
     参数
     ----
     df_obj : pd.DataFrame
-        输入 DataFrame.
-    weight_array : Union[List, np.ndarray, pd.Series]
-        要应用于滚动窗口的权重数组.
-    fillna : Union[int, float]
-        加权前用于填充 NaN 单元格的值. 默认为 0.
+        输入时间序列.
+    weight_array : List, np.ndarray 或 pd.Series
+        窗口内各行的权重, 从最旧到最新排列.
+    fillna : int, float 或 None
+        分子中填充 NaN 单元格的值. 默认为 0. 为 None 时保留 NaN,
+        包含 NaN 的窗口分子为 NaN.
 
     返回
     ----
     pd.DataFrame
-        滚动加权平均后的 DataFrame.
+        与输入同索引和列名的滚动加权平均值. Series 访问器返回 Series.
+
+    说明
+    ----
+    分母只对原始非空单元格累加权重, 分子使用 df.fillna(fillna). 因此非零
+    fillna 会改变分子, 但不会把该权重加入分母.
     ---------------------------------------------------------------------------
     """
     window = len(weight_array)
@@ -300,56 +373,81 @@ def peaks(
 ) -> pd.DataFrame:
     """
     ===========================================================================
-    Mark prominent peaks and troughs in each column, optionally marking
-    near-zero regions as neutral.
+    Marks prominent peaks, troughs and near-zero neutral regions in each column.
 
     Parameters
     ----------
     df_obj : pd.DataFrame
         Input time series, one series per column.
     periods : int
-        Minimum peak separation and smoothing window length.
-    top : Optional[float]
-        Peak prominence threshold; None disables peak detection.
-    bottom : Optional[float]
-        Trough prominence threshold; None disables trough detection.
-    median : Optional[float]
-        Absolute-value threshold for neutral regions; None disables them.
+        Minimum peak distance and smoothing window length. With smooth=True,
+        Savitzky-Golay uses window_length=periods and polyorder=3, so periods must
+        be odd and greater than 3.
+    top : float, optional
+        Prominence threshold for peaks. None disables peak detection.
+    bottom : float, optional
+        Prominence threshold for troughs. None disables trough detection.
+    median : float, optional
+        Absolute-value threshold for neutral regions. None disables them.
     standard : bool
-        Whether to standardize each column before detection. Default is True.
+        Whether to standardize each column with df_obj.stats.standard(axis=0)
+        before detection. Default is True.
     smooth : bool
-        Whether to apply a Savitzky-Golay filter. Default is True.
+        Whether to apply Savitzky-Golay smoothing before peak detection. Default
+        is True.
 
     Returns
     -------
     pd.DataFrame
-        Input-shaped labels: 1 for peak regions, -1 for trough regions,
-        0 for neutral regions, and NaN elsewhere.
+        Labels with the input shape: 1 for peak regions, -1 for trough regions,
+        0 for neutral regions and NaN elsewhere.
+
+    Notes
+    -----
+    Peaks use distance=periods, prominence=top and width=periods//2; troughs use
+    the negated series with width=periods//3. Trough regions overwrite peak
+    regions where they overlap. The neutral mask uses a centered window of periods
+    where at least periods // (3/2) values of the optionally standardized df_obj
+    satisfy abs(df_obj) < median, then a centered rolling max over periods; it
+    fills only positions still NaN. The accessor defaults are periods=15, top=0.5,
+    bottom=0.5, median=0.3, standard=True and smooth=True; this standalone function
+    requires periods and disables top/bottom/median when None.
     ---------------------------------------------------------------------------
-    逐列标记显著峰值与谷值, 并可选标记接近零的中性区域.
+    逐列标记显著峰值, 谷值以及接近零的中性区域.
 
     参数
     ----
     df_obj : pd.DataFrame
-        输入时间序列, 每列为一条序列.
+        输入时间序列, 每列一条序列.
     periods : int
-        峰值最小间距及平滑窗口长度.
-    top : Optional[float]
-        峰值突出度阈值; None 表示不检测峰值.
-    bottom : Optional[float]
-        谷值突出度阈值; None 表示不检测谷值.
-    median : Optional[float]
-        中性区域的绝对值阈值; None 表示不标记中性区域.
+        峰值最小间距及平滑窗口长度. smooth=True 时 Savitzky-Golay 使用
+        window_length=periods 和 polyorder=3, 因此 periods 必须为大于 3 的奇数.
+    top : float, 可选
+        峰值突出度阈值. None 表示不检测峰值.
+    bottom : float, 可选
+        谷值突出度阈值. None 表示不检测谷值.
+    median : float, 可选
+        中性区域的绝对值阈值. None 表示不标记中性区域.
     standard : bool
-        是否先按列标准化. 默认为 True.
+        是否先用 df_obj.stats.standard(axis=0) 对每列标准化. 默认为 True.
     smooth : bool
-        是否使用 Savitzky-Golay 滤波. 默认为 True.
+        峰值检测前是否应用 Savitzky-Golay 平滑. 默认为 True.
 
     返回
     ----
     pd.DataFrame
-        与输入同形状的标记: 峰值区域为 1, 谷值区域为 -1,
+        与输入同形状的标签: 峰值区域为 1, 谷值区域为 -1,
         中性区域为 0, 其余为 NaN.
+
+    说明
+    ----
+    峰值检测使用 distance=periods, prominence=top 和 width=periods//2;
+    谷值使用取负序列并设置 width=periods//3. 谷值区域与峰值区域重叠时会覆盖峰值.
+    中性掩码使用居中窗口 periods, 要求至少 periods // (3/2) 个
+    可选标准化后的 df_obj 值满足 abs(df_obj) < median, 再对 periods 做居中
+    滚动最大值; 只填充仍为 NaN 的位置.
+    访问器默认 periods=15, top=0.5, bottom=0.5, median=0.3, standard=True,
+    smooth=True; 独立函数要求 periods, 且 top/bottom/median 为 None 时关闭对应检测.
     ---------------------------------------------------------------------------
     """
     if standard:

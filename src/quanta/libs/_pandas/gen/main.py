@@ -18,10 +18,11 @@ MODULE_DIR = __name__.split('.')[-2]
 class main():
     """
     ===========================================================================
-    Pandas DataFrame accessor for generation and grouping operations,
-    including ranking, binning, and portfolio construction.
+    Pandas DataFrame accessor for generation operations: group, weight,
+    portfolio, group_return, cut, d_cut, roll_weight and peaks.
     ---------------------------------------------------------------------------
-    用于生成和分组操作的 Pandas DataFrame 访问器, 包括排名, 分箱和投资组合构建.
+    用于生成操作的 Pandas DataFrame 访问器, 提供 group, weight,
+    portfolio, group_return, cut, d_cut, roll_weight 和 peaks.
     ---------------------------------------------------------------------------
     """
 
@@ -130,9 +131,9 @@ class main():
 class main():
     """
     ===========================================================================
-    Pandas Series accessor for generation and grouping operations.
+    Pandas Series accessor for roll_weight; it returns a Series.
     ---------------------------------------------------------------------------
-    用于生成和分组操作的 Pandas Series 访问器.
+    用于 roll_weight 的 Pandas Series 访问器; 返回 Series.
     ---------------------------------------------------------------------------
     """
 

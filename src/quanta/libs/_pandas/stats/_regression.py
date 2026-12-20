@@ -1,4 +1,4 @@
-"""Regression kernels on (groups, samples) arrays | 截面和滚动回归共用的数值内核。"""
+"""Regression kernels on (groups, samples) arrays | 截面和滚动回归共用的数值内核."""
 import numpy as np
 from numba import njit, prange
 
@@ -6,7 +6,7 @@ from numba import njit, prange
 @njit(inline='always')
 def _at(a, group, t, start, n):
     # A single row is shared. A shorter row is a window-relative template.
-    # 单行表示各组共享；短向量按窗口内位置取值。
+    # 单行表示各组共享;短向量按窗口内位置取值.
     return a[0 if a.shape[0] == 1 else np.int64(group), t if a.shape[1] == n else t - start]
 
 
@@ -19,7 +19,7 @@ def _weight(w, group, t, start, n):
 @njit(cache=True, parallel=True)
 def simple(y, x, w, p, const, ridge, minimum, decay):
     """Single predictor. decay=0 rescans; decay=1 slides; otherwise use EWM.
-    一元回归：任意窗口权重完整计算，等权或指数权重增量更新。
+    一元回归:任意窗口权重完整计算,等权或指数权重增量更新.
     """
     groups, n = y.shape
     width = n - p + 1
@@ -28,7 +28,7 @@ def simple(y, x, w, p, const, ridge, minimum, decay):
         sw = sx = sy = sxx = sxy = 0.0
         count = 0
         for start in range(width):
-            # Rebase every window length to bound drift. | 定期全量重算，限制递推误差。
+            # Rebase every window length to bound drift. | 定期全量重算,限制递推误差.
             rebuild = decay == 0.0 or start % p == 0
             if rebuild:
                 sw = sx = sy = sxx = sxy = 0.0
@@ -69,7 +69,7 @@ def simple(y, x, w, p, const, ridge, minimum, decay):
                 out[g, start, 0] = sxy / (sxx + ridge) if sxx + ridge > 0 else np.nan
                 continue
             # Fit around the weighted mean. Recompute centered sums for nearly constant x.
-            # 近常数列用中心化重算，避免两个大数相减丢失精度；截距也参与正则化。
+            # 近常数列用中心化重算,避免两个大数相减丢失精度;截距也参与正则化.
             mean = sx / sw
             variance = sxx - mean * sx
             covariance = sxy - mean * sy
@@ -101,7 +101,7 @@ def simple(y, x, w, p, const, ridge, minimum, decay):
 @njit(cache=True, parallel=True)
 def multiple(y, xs, w, p, const, ridge, minimum, slide):
     """Accumulate the upper triangle without allocating a panel of ones.
-    多因子回归按组并行；固定样本权重的滑窗复用上三角和右端项。
+    多因子回归按组并行;固定样本权重的滑窗复用上三角和右端项.
     """
     groups, n = y.shape
     k = len(xs) + int(const)
@@ -150,7 +150,7 @@ def multiple(y, xs, w, p, const, ridge, minimum, slide):
                 for h in range(i):
                     system[i, h] = gram[h, i]
             # Singular unregularized windows must not abort the rest of a panel.
-            # 无正则时用秩判断隔离奇异窗口。
+            # 无正则时用秩判断隔离奇异窗口.
             if ridge == 0 and np.linalg.matrix_rank(system) < k:
                 out[g, start, :] = np.nan
             else:

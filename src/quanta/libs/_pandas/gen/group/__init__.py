@@ -25,7 +25,7 @@ class GroupResult:
     index : pd.Index
         Signal dates.
     columns : pd.Index
-        Assets in calculation order.
+        Sorted asset columns used for calculation.
     radices : tuple of int
         Number of bins plus one per factor, reserving digit 0.
     multi : bool
@@ -40,7 +40,7 @@ class GroupResult:
     index : pd.Index
         信号日期.
     columns : pd.Index
-        按计算顺序排列的资产.
+        用于计算的已排序资产列.
     radices : tuple of int
         各因子的分组数加一, 为 0 组留位.
     multi : bool
@@ -153,40 +153,48 @@ def group_codes(
     """
     ===========================================================================
     Align asset columns before appending each factor digit to the group code.
+    Asset columns are sorted; equal values receive sequential ranks rather
+    than averaged ranks and may cross a percentile boundary.
 
     Parameters
     ----------
     df : pd.DataFrame
         Dates by assets, or by (factor, asset) pairs. Selected factors share
-        the intersection of their asset columns.
+        the sorted intersection of their asset columns.
     rule : int, list, np.ndarray or dict
-        Bin count, increasing edges from 0 to 1, or rules in factor order. A
-        rank on an upper edge stays in that bin. The accessor defaults to ten
-        bins.
+        Bin count, increasing edges from 0 to 1, or a dict of rules. A dict
+        selects factors and their order; otherwise all factors use first-
+        appearance order. Percentiles equal to an upper edge stay in that bin.
+        The accessor defaults to ten bins.
     order : bool
-        True ranks within each parent. False ranks each factor independently on
-        its own non-missing values.
+        True ranks the first factor independently and later factors within
+        each parent. False ranks every factor independently on its own
+        non-missing values.
 
     Returns
     -------
     GroupResult
-        Packed codes with the original dates and aligned asset columns.
+        Packed codes with original dates and sorted asset columns.
     ---------------------------------------------------------------------------
     先对齐资产列, 再逐个因子追加分组编码.
+    资产列会排序; 相同数值获得连续排名而非平均排名, 可能跨越分位边界.
 
     参数
     --
     df : pd.DataFrame
-        行是日期, 列为资产或 (因子, 资产). 多因子取所选因子资产列的交集.
+        行是日期, 列为资产或 (因子, 资产). 多因子取所选因子资产列的交集并升序排列.
     rule : int, list, np.ndarray or dict
-        等分组数, 从 0 到 1 严格递增的边界, 或按因子顺序给出的规则字典. 分位数恰好等于上界时归入本组. 访问器默认十组.
+        等分组数, 从 0 到 1 严格递增的边界, 或规则字典. 字典键选择因子并决定顺序;
+        否则所有因子按首次出现顺序处理. 分位数恰好等于上界时归入本组.
+        访问器默认十组.
     order : bool
-        True 在各父组内排名. False 对各因子的非缺失值分别做全截面排名.
+        True 时首因子独立排名, 后续因子在各父组内排名. False 时每个因子均对各
+        自的非缺失值独立排名.
 
     返回
     --
     GroupResult
-        包含原始日期和对齐后资产列的组合编码.
+        包含原始日期和排序后资产列的组合编码.
     ---------------------------------------------------------------------------
     """
     multi = df.columns.nlevels > 1
@@ -237,45 +245,55 @@ def group(
 ) -> pd.DataFrame:
     """
     ===========================================================================
-    Assign cross-sectional bins by date. The accessor defaults to order=False;
-    the standalone function defaults to True.
+    Assign cross-sectional bins by date. Equal values receive sequential ranks,
+    not averaged ranks, and may cross a percentile boundary. The accessor
+    defaults to order=False; the standalone function defaults to True.
 
     Parameters
     ----------
     df : pd.DataFrame
         Dates by assets, or by (factor, asset) pairs. Selected factors share
-        the intersection of their asset columns.
+        the sorted intersection of their asset columns.
     rule : int, list, np.ndarray or dict
-        Bin count, increasing edges from 0 to 1, or rules in factor order. A
-        rank on an upper edge stays in that bin. The accessor defaults to ten
-        bins.
+        Bin count, increasing edges from 0 to 1, or a dict of rules. A dict
+        selects factors and their order; otherwise all factors use first-
+        appearance order. Percentiles equal to an upper edge stay in that bin.
+        The accessor defaults to ten bins.
     order : bool
-        True ranks within each parent. False ranks each factor independently on
-        its own non-missing values.
+        True ranks the first factor independently and later factors within
+        each parent. False ranks every factor independently on its own
+        non-missing values.
 
     Returns
     -------
     pd.DataFrame
-        Date by asset labels. Independent sorts exclude any incomplete
-        combination. Conditional sorts exclude a missing first factor but
-        retain later missing values as 0 and stop ranking, e.g. 1_0_0.
+        Date by asset labels. Single-factor labels are floats; multi-factor
+        labels are underscore-separated strings. Independent sorts exclude any
+        incomplete combination. Conditional sorts exclude a missing first
+        factor but retain later missing values as 0 and stop ranking, e.g.
+        1_0_0.
     ---------------------------------------------------------------------------
-    逐日对因子截面分组. 访问器默认 order=False, 独立函数默认 True.
+    逐日对因子截面分组. 相同数值获得连续排名而非平均排名, 可能跨越分位边界.
+    访问器默认 order=False, 独立函数默认 True.
 
     参数
     --
     df : pd.DataFrame
-        行是日期, 列为资产或 (因子, 资产). 多因子取所选因子资产列的交集.
+        行是日期, 列为资产或 (因子, 资产). 多因子取所选因子资产列的交集并升序排列.
     rule : int, list, np.ndarray or dict
-        等分组数, 从 0 到 1 严格递增的边界, 或按因子顺序给出的规则字典. 分位数恰好等于上界时归入本组. 访问器默认十组.
+        等分组数, 从 0 到 1 严格递增的边界, 或规则字典. 字典键选择因子并决定顺序;
+        否则所有因子按首次出现顺序处理. 分位数恰好等于上界时归入本组.
+        访问器默认十组.
     order : bool
-        True 在各父组内排名. False 对各因子的非缺失值分别做全截面排名.
+        True 时首因子独立排名, 后续因子在各父组内排名. False 时每个因子均对各
+        自的非缺失值独立排名.
 
     返回
     --
     pd.DataFrame
-        日期乘资产的分组标签表. 独立分组排除任一因子缺失的组合. 条件分组排除首因子缺失的资产, 后续因子缺失时保留 0 组并停止排名, 如
-        1_0_0.
+        日期乘资产的分组标签表. 单因子标签为浮点数; 多因子标签为以下划线连接的
+        字符串. 独立分组排除任一因子缺失的组合. 条件分组排除首因子缺失的资产,
+        后续因子缺失时保留 0 组并停止排名, 如 1_0_0.
     ---------------------------------------------------------------------------
     """
     return group_codes(df, rule, order).frame()

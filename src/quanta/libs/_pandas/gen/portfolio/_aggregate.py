@@ -26,7 +26,8 @@ def aggregate(
     codes : np.ndarray
         Group codes with negative values excluded.
     weights : np.ndarray, optional
-        Aligned weights or None for equal weights.
+        Aligned raw weights or None for equal weights. Values are not
+        normalized or clipped; NaNs skip a member and zero still counts as valid.
     remap : np.ndarray
         Map codes to sorted output columns.
     groups : int
@@ -34,7 +35,7 @@ def aggregate(
     counts : np.ndarray, optional
         Output buffer for assigned members.
     valid : np.ndarray, optional
-        Output buffer for non-missing observations.
+        Output buffer for members with non-missing return and weight.
     sums : np.ndarray, optional
         Output buffer for valid weight sums.
     minimum : int
@@ -54,7 +55,8 @@ def aggregate(
     codes : np.ndarray
         分组编码, 负值表示排除.
     weights : np.ndarray, optional
-        已对齐的权重, None 表示等权.
+        已对齐的原始权重, None 表示等权. 权重不归一化也不裁剪; NaN 跳过成员,
+        零权重仍计为有效.
     remap : np.ndarray
         将编码映射到排序后的输出列.
     groups : int
@@ -62,7 +64,7 @@ def aggregate(
     counts : np.ndarray, optional
         成员数输出缓冲区.
     valid : np.ndarray, optional
-        有效样本数输出缓冲区.
+        收益与权重均非缺失的成员数输出缓冲区.
     sums : np.ndarray, optional
         有效权重和输出缓冲区.
     minimum : int

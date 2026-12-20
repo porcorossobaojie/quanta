@@ -2,36 +2,41 @@
 
 Summary
 -------
-    The `analysis` submodule provides tools for evaluating strategy performance 
-    and risk metrics. It includes functions for drawdown analysis, risk-adjusted 
-    returns (Sharpe ratio), and factor quality assessment (linearity/effectiveness).
+    `analysis` provides drawdown statistics, risk-adjusted returns and a
+    factor-linearity score through the `.analysis` accessor. maxdown and
+    sharpe are available on Series and DataFrame; effective is DataFrame-only.
 
-    Accessed via the `.analysis` accessor on Pandas DataFrame or Series.
+    Core maxdown() and Series.analysis.maxdown() default iscumprod to True,
+    while DataFrame.analysis.maxdown() defaults to False. Core sharpe()
+    defaults to True; both accessors default to False.
 
-Key Functions
--------------
-    I   Risk & Return Metrics
-        -- `.analysis.maxdown()`: Calculates the maximum drawdown period, 
-            start/end values, and percentage. Supports both cumulative and 
-            periodic returns.
-        -- `.analysis.sharpe()`: Computes the annualized Sharpe ratio, 
-            providing a measure of risk-adjusted return.
+Module Structure
+----------------
 
-    II  Factor Evaluation
-        -- `.analysis.effective()`: Quantifies factor linearity by analyzing 
-            returns across ranked groups. Higher values indicate more 
-            reliable monotonic relationships between factor values and returns.
+```text
+analysis/
+├── __init__.py             # Package marker
+├── core.py                 # Drawdown algorithms, Sharpe ratio and linearity score
+├── main.py                 # Register Series and DataFrame accessors
+└── dev.py                  # Development placeholder
+```
 
-Examples
---------
-    # Calculate Sharpe ratio for strategy returns
-    sharpe_ratio = returns_df.analysis.sharpe()
+Public API
+----------
 
-    # Get maximum drawdown statistics
-    mdd_stats = nav_df.analysis.maxdown()
+```text
+# core.py
+analysis.core       maxdown(df_obj, iscumprod)                Per-column max drawdown; pct is a peak-to-trough fraction
+                    sharpe(df_obj, iscumprod, periods)        Mean / sample std; annualize by sqrt(min(n, periods))
+                    effective(df_obj)                         Sum sign(diff) * diff**2 across ordered columns
 
-    # Evaluate factor linearity from group returns
-    linearity_score = group_rets.analysis.effective()
+# main.py
+Series.analysis     maxdown(iscumprod)                        Default iscumprod=True; one-column DataFrame
+                    sharpe(iscumprod, periods)                Default iscumprod=False; one-element Series
+DataFrame.analysis  maxdown(iscumprod)                        Default iscumprod=False; statistic rows
+                    sharpe(iscumprod, periods)                Default iscumprod=False; one value per column
+                    effective()                               DataFrame only; columns must already be ordered
+```
 
 ---
 
@@ -39,31 +44,37 @@ Examples
 
 概要
 ----
-    `analysis` 子模块提供了用于评估策略绩效和风险指标的工具. 它包括用于
-    回撤分析, 风险调整收益 (夏普比率) 和因子质量评估 (线性/有效性) 的
-    函数.
+    `analysis` 通过 `.analysis` 访问器提供回撤统计, 风险调整收益和因子线性得分.
+    maxdown 与 sharpe 可用于 Series 和 DataFrame; effective 仅用于 DataFrame.
 
-    通过 Pandas DataFrame 或 Series 上的 `.analysis` 访问器进行调用.
+    核心函数 maxdown() 与 Series.analysis.maxdown() 的 iscumprod 默认为 True,
+    DataFrame.analysis.maxdown() 默认为 False. 核心函数 sharpe() 默认为 True,
+    两个访问器默认为 False.
 
-核心函数
+模块结构
 --------
-    I   风险与收益指标
-        -- `.analysis.maxdown()`: 计算最大回撤周期, 起始/结束数值以及
-            百分比. 支持累计收益和周期性收益.
-        -- `.analysis.sharpe()`: 计算年化夏普比率, 提供风险调整后的
-            收益衡量指标.
 
-    II  因子评估
-        -- `.analysis.effective()`: 通过分析排名分组的收益来量化因子
-            线性性. 较高的数值表示因子值与收益之间具有更可靠的单调关系.
+```text
+analysis/
+├── __init__.py             # 包初始化文件
+├── core.py                 # 回撤算法, 夏普比率及线性得分
+├── main.py                 # 注册 Series 与 DataFrame 分析访问器
+└── dev.py                  # 开发占位文件
+```
 
-示例
-----
-    # 计算策略收益的夏普比率
-    sharpe_ratio = returns_df.analysis.sharpe()
+公开接口
+--------
 
-    # 获取最大回撤统计数据
-    mdd_stats = nav_df.analysis.maxdown()
+```text
+# core.py
+analysis.core       maxdown(df_obj, iscumprod)                逐列最大回撤; pct 为峰谷间的分数收益
+                    sharpe(df_obj, iscumprod, periods)        均值 / 样本标准差; 乘以 sqrt(min(n, periods))
+                    effective(df_obj)                         按有序相邻列求 sign(diff) * diff**2 之和
 
-    # 从分组收益评估因子线性性
-    linearity_score = group_rets.analysis.effective()
+# main.py
+Series.analysis     maxdown(iscumprod)                        默认 True; 返回单列 DataFrame
+                    sharpe(iscumprod, periods)                默认 False; 返回单元素 Series
+DataFrame.analysis  maxdown(iscumprod)                        默认 False; 返回统计指标行
+                    sharpe(iscumprod, periods)                默认 False; 每列一个值
+                    effective()                               仅 DataFrame; 列须已排序
+```

@@ -1,4 +1,4 @@
-"""Fast OLS/WLS dispatch | 自动选择截面、时间序列与滚动回归路径。"""
+"""Fast OLS/WLS dispatch | 自动选择截面,时间序列与滚动回归路径."""
 from types import SimpleNamespace
 
 import numpy as np
@@ -14,13 +14,13 @@ def _numeric(value, dtype):
 
 
 def _array(value, df, axis, p, dtype, rolling):
-    """Align inputs without forcing a full copy. | 先对齐标签，保留共享向量。"""
+    """Align inputs without forcing a full copy. | 先对齐标签,保留共享向量."""
     labels = df.axes[axis]
     if isinstance(value, pd.DataFrame):
         if not value.index.equals(df.index) or not value.columns.equals(df.columns):
             value = value.reindex(index=df.index, columns=df.columns)
         # Even to_numpy(copy=False) can consolidate a fragmented frame into a full copy.
-        # 截面先切片再转数组，避免 pandas 整表合并多个数据块。
+        # 截面先切片再转数组,避免 pandas 整表合并多个数据块.
         if not rolling:
             return value
     elif isinstance(value, pd.Series) and not value.index.equals(labels):
@@ -39,9 +39,9 @@ def _array(value, df, axis, p, dtype, rolling):
 
 
 def _buffer(value, dtype, snapshot=False):
-    if snapshot:  # Deferred reads must survive input changes. | 延迟残差需要独立快照。
+    if snapshot:  # Deferred reads must survive input changes. | 延迟残差需要独立快照.
         return np.array(value, dtype=dtype, order='C', copy=True)
-    # Never change the caller's write flag. | 仅标记内部视图只读，避免修改原表。
+    # Never change the caller's write flag. | 仅标记内部视图只读,避免修改原表.
     result = np.ascontiguousarray(value, dtype=dtype).view()
     result.flags.writeable = False
     return result
@@ -49,7 +49,7 @@ def _buffer(value, dtype, snapshot=False):
 
 def _decay(w, n):
     """Only geometric window weights can slide by a single multiplier.
-    样本权重跟随日期；窗口权重仅在等比时可用统一衰减系数递推。
+    样本权重跟随日期;窗口权重仅在等比时可用统一衰减系数递推.
     """
     p = w.shape[1]
     if p == 1 or p == n:
@@ -69,7 +69,7 @@ def _cross_buffer(value, batch, axis, dtype):
 
 
 def _cross(y, xs, weights, const, ridge, minimum, dtype, resid, axis):
-    """Bound temporary buffers to a group block. | 逐块转换布局，避免复制整个面板。"""
+    """Bound temporary buffers to a group block. | 逐块转换布局,避免复制整个面板."""
     groups, n = y.shape[1 - axis], y.shape[axis]
     k = len(xs) + int(const)
     params = np.empty((groups, k), dtype=dtype)
@@ -93,7 +93,7 @@ def _cross(y, xs, weights, const, ridge, minimum, dtype, resid, axis):
 def neutral(df, /, const=True, neu_axis=1, periods=None, w=None, l2=1e-7,
             resid=True, dtype=None, **key_factors):
     """Fit with groups on the first axis; restore original labels on return.
-    内部统一为 (组, 样本)，输出恢复用户传入的行列标签。
+    内部统一为 (组, 样本),输出恢复用户传入的行列标签.
     """
     if neu_axis not in (0, 1):
         raise ValueError('neu_axis must be 0 or 1')
@@ -116,7 +116,7 @@ def neutral(df, /, const=True, neu_axis=1, periods=None, w=None, l2=1e-7,
         xs = (np.ones((1, n), dtype=dtype),)
         const = False
     weights = np.ones((1, 1), dtype=dtype) if w is None else _array(w, df, neu_axis, p, dtype, rolling)
-    # Nonrolling thresholds include the response. | 非滚动有效样本门槛包含因变量。
+    # Nonrolling thresholds include the response. | 非滚动有效样本门槛包含因变量.
     minimum = 2 * (len(names) + int(not rolling)) + 1
     if not rolling:
         coef, errors = _cross(y, xs, weights, bool(const), float(l2), minimum, dtype, resid, neu_axis)
@@ -137,7 +137,7 @@ def neutral(df, /, const=True, neu_axis=1, periods=None, w=None, l2=1e-7,
     else:
         coef = multiple(y, xs, weights, int(p), bool(const), float(l2), minimum, decay == 1.0)
     # Concatenate only labels; avoid copying each full panel a second time.
-    # 只拼列标签；参数面板直接写入最终内存，保留前 p-1 期空位。
+    # 只拼列标签;参数面板直接写入最终内存,保留前 p-1 期空位.
     columns = pd.concat({name: df.iloc[:0] for name in names}, axis=1).columns
     values = np.full((len(df), len(columns)), np.nan, dtype=dtype)
     for i in range(len(names)):

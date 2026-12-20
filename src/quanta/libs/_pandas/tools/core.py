@@ -18,33 +18,43 @@ __all__ = ['fillna', 'shift', 'log', 'halflife', 'array_roll']
 def fillna(df_obj: pd.DataFrame, fill_list: List[Any]) -> pd.DataFrame:
     """
     ===========================================================================
-    Forward fills a DataFrame based on a new index, effectively extending it.
+    Aligns a DataFrame to target index labels. Each target label receives the
+    latest source row whose index is <= that label. The result contains the
+    sorted fill_list labels and preserves source NaNs. Labels before the first
+    source label receive NaN. An empty fill_list returns an empty frame; if the
+    source is empty or every target label is earlier than the first source
+    label, all target rows are NaN.
 
     Parameters
     ----------
     df_obj : pd.DataFrame
-        The source DataFrame to be filled.
+        Source DataFrame; its index is sorted before alignment.
     fill_list : List[Any]
-        A list of new index labels to be included in the result.
+        Target index labels. Result labels are sorted.
 
     Returns
     -------
     pd.DataFrame
-        A new DataFrame with the combined and forward-filled index.
+        New DataFrame indexed by fill_list, with source columns unchanged.
+        Missing values within a source row are not filled.
     ---------------------------------------------------------------------------
-    根据新索引前向填充 DataFrame, 有效地扩展它.
+    将 DataFrame 对齐到目标索引标签. 每个目标标签取索引不大于它的最新源行.
+    结果使用排序后的 fill_list 标签, 并保留源数据的 NaN. 首个源标签之前的目标行
+    填入 NaN. fill_list 为空时返回空框架; 源数据为空或所有目标标签都早于首个
+    源标签时, 所有目标行均为 NaN.
 
     参数
     ----
     df_obj : pd.DataFrame
-        要填充的源 DataFrame.
+        源 DataFrame; 对齐前会先排序索引.
     fill_list : List[Any]
-        要包含在结果中的新索引标签列表.
+        目标索引标签. 结果标签会排序.
 
     返回
     ----
     pd.DataFrame
-        具有合并和前向填充索引的新 DataFrame.
+        以 fill_list 为索引的新 DataFrame, 列与源数据相同.
+        源行内部的缺失值不做填充.
     ---------------------------------------------------------------------------
     """
     df_obj = df_obj.sort_index()
@@ -70,33 +80,45 @@ def shift(
 ) -> pd.DataFrame:
     """
     ===========================================================================
-    Iteratively shifts down columns that have a NaN value in their last row.
+    Iteratively shifts down columns whose last row is NaN, one row per step,
+    up to n shifts. After each step only columns still ending in NaN continue.
+    The input DataFrame is modified in place and returned.
 
     Parameters
     ----------
     df_obj : pd.DataFrame
-        The DataFrame to process.
+        The DataFrame to modify.
     n : int
-        The maximum number of shifts to perform for each column.
+        Maximum number of one-row downward shifts per column. Non-positive
+        values perform no shifts.
 
     Returns
     -------
     pd.DataFrame
-        The processed DataFrame with columns shifted as needed.
+        The same DataFrame object, modified in place.
+
+    Notes
+    -----
+    Core shift() requires n; DataFrame.tools.shift() defaults n to 1.
     ---------------------------------------------------------------------------
-    迭代地向下移动在其最后一行具有 NaN 值的列.
+    迭代地将末行为 NaN 的列向下移动, 每次移动一行, 最多移动 n 次.
+    每步之后仅末行仍为 NaN 的列继续移动. 输入 DataFrame 会被原地修改并返回.
 
     参数
     ----
     df_obj : pd.DataFrame
-        要处理的 DataFrame.
+        要修改的 DataFrame.
     n : int
-        每列执行的最大移动次数.
+        每列最多执行的一行向下移动次数. 非正值不执行移动.
 
     返回
     ----
     pd.DataFrame
-        根据需要进行列移动处理后的 DataFrame.
+        原地修改后的同一 DataFrame 对象.
+
+    说明
+    ----
+    核心函数 shift() 必须传入 n; DataFrame.tools.shift() 的 n 默认为 1.
     ---------------------------------------------------------------------------
     """
     bools = df_obj.iloc[-1].isnull()
@@ -121,33 +143,46 @@ def log(
     Parameters
     ----------
     df_obj : pd.DataFrame
-        The input DataFrame.
+        Input DataFrame; the Series accessor passes a Series to this function.
     bias_adj : Union[int, float]
-        A bias value to add before the logarithm. Default is 1.
+        Bias for the logarithm. With abs_adj=True it is applied as
+        sign(x) * bias_adj inside the absolute value; with False it is added
+        directly. Default is 1.
     abs_adj : bool
-        If True, applies the log to the absolute value and restores the sign.
-        Default is True.
+        If True, computes sign(x) * log(abs(x + sign(x) * bias_adj)), with zero
+        sign treated as +1. If False, computes log(bias_adj + x). Default is True.
 
     Returns
     -------
     pd.DataFrame
-        The transformed DataFrame.
+        Transformed values preserving the input shape. A Series input returns
+        a Series.
+
+    Notes
+    -----
+    With abs_adj=True, zero maps to log(abs(bias_adj)); bias_adj=1 maps it to 0.
     ---------------------------------------------------------------------------
     应用符号保留或标准的对数变换.
 
     参数
     ----
     df_obj : pd.DataFrame
-        输入的 DataFrame.
+        输入 DataFrame; Series 访问器会将 Series 传给本函数.
     bias_adj : Union[int, float]
-        在对数运算前添加的偏置值. 默认为 1.
+        对数偏置. abs_adj=True 时按 sign(x) * bias_adj 加入绝对值内部;
+        为 False 时直接相加. 默认为 1.
     abs_adj : bool
-        如果为 True, 则对绝对值应用对数并恢复符号. 默认为 True.
+        为 True 时计算 sign(x) * log(abs(x + sign(x) * bias_adj)), 零值的符号
+        按 +1 处理. 为 False 时计算 log(bias_adj + x). 默认为 True.
 
     返回
     ----
     pd.DataFrame
-        转换后的 DataFrame.
+        保持输入形状的变换结果. 输入为 Series 时返回 Series.
+
+    说明
+    ----
+    abs_adj=True 时零值映射为 log(abs(bias_adj)); bias_adj=1 时映射为 0.
     ---------------------------------------------------------------------------
     """
     if abs_adj:
@@ -165,33 +200,41 @@ def halflife(
 ) -> np.ndarray:
     """
     ===========================================================================
-    Generates an exponential decay weight array based on a given half-life.
+    Generates normalized exponential decay weights for a rolling window.
+
+    The returned float32 array is ordered from oldest to newest. An element
+    with lag k from the newest position has unnormalized weight
+    0.5 ** (k / halflife); weights are divided by their sum.
 
     Parameters
     ----------
     window : int
-        The size of the window (length of the weight array).
+        Number of weights to generate.
     halflife : Union[int, float]
-        The decay half-life.
+        Lag at which the unnormalized weight halves. Must be positive.
 
     Returns
     -------
     np.ndarray
-        The generated weight array.
+        A 1D float32 array of length window, ordered oldest to newest and
+        normalized to sum to 1.
     ---------------------------------------------------------------------------
-    根据给定的半衰期生成指数衰减权重数组.
+    生成滚动窗口使用的归一化指数衰减权重.
+
+    返回的 float32 数组从最旧位置排到最新位置. 距离最新位置滞后 k 的元素,
+    未归一化权重为 0.5 ** (k / halflife); 所有元素随后除以总和.
 
     参数
     ----
     window : int
-        窗口大小 (权重数组的长度).
+        要生成的权重个数.
     halflife : Union[int, float]
-        衰减半衰期.
+        未归一化权重减半的位置间隔. 必须为正数.
 
     返回
     ----
     np.ndarray
-        生成的权重数组.
+        长度为 window 的一维 float32 数组, 从最旧到最新排列, 总和归一化为 1.
     ---------------------------------------------------------------------------
     """
     w = 0.5 ** (np.arange(window)[::-1] / halflife).astype('float32')
@@ -205,33 +248,36 @@ def array_roll(
 ) -> np.ndarray:
     """
     ===========================================================================
-    Creates a rolling window view of a 2D NumPy array using stride tricks.
+    Creates a sliding-window view along axis 0 using stride tricks.
 
     Parameters
     ----------
     array_2D : np.ndarray
-        The input 2D NumPy array.
+        Input 2D array.
     periods : int
-        The size of the rolling window.
+        Number of rows in each window; requires 1 <= periods <=
+        array_2D.shape[0].
 
     Returns
     -------
     np.ndarray
-        A 3D NumPy array representing the rolling windows.
+        A view with shape (n_rows - periods + 1, periods, n_columns). Window t
+        contains rows t through t + periods - 1.
     ---------------------------------------------------------------------------
-    使用步长技巧从 2D NumPy 数组创建滚动窗口视图.
+    使用步长技巧沿轴 0 创建滑动窗口视图.
 
     参数
     ----
     array_2D : np.ndarray
-        输入的 2D NumPy 数组.
+        输入的二维数组.
     periods : int
-        滚动窗口的大小.
+        每个窗口包含的行数; 要求 1 <= periods <= array_2D.shape[0].
 
     返回
     ----
     np.ndarray
-        表示滚动窗口的 3D NumPy 数组.
+        形状为 (行数 - periods + 1, periods, 列数) 的视图. 第 t 个窗口包含
+        第 t 行至第 t + periods - 1 行.
     ---------------------------------------------------------------------------
     """
     axis = 0

@@ -24,30 +24,31 @@ for table in TABLES:
 class main():
     """
     ===========================================================================
-    Main entry point for data flow operations, providing a high-level interface
-    to access and manipulate financial data across different portfolio types.
+    Main entry point for minute-frequency data across portfolio types.
+    It attaches the table readers discovered for the selected type.
     ---------------------------------------------------------------------------
-    数据流操作的主入口, 提供跨不同投资组合类型访问和操作金融数据的高级接口.
+    按资产类型访问分钟频数据的主入口.
+    初始化时绑定该类型下发现的数据表读取器.
     ---------------------------------------------------------------------------
     """
 
     def __init__(self, portfolio_type: str = 'astock') -> None:
         """
         =======================================================================
-        Initializes the flow main instance for a specific portfolio type.
+        Initializes a portfolio reader and attaches its discovered table readers.
 
         Parameters
         ----------
         portfolio_type : str
-            The type of portfolio to operate on (e.g., 'astock', 'afund').
+            Portfolio type to read (e.g., 'astock', 'afund').
             Default is 'astock'.
         -----------------------------------------------------------------------
-        为特定的投资组合类型初始化流主实例.
+        初始化资产类型读取器, 并绑定该类型下已发现的数据表读取器.
 
         参数
         ----
         portfolio_type : str
-            要操作的投资组合类型 (例如 'astock', 'afund'). 默认为 'astock'.
+            要读取的资产类型 (例如 'astock', 'afund'). 默认为 'astock'.
         -----------------------------------------------------------------------
         """
         self.portfolio_type = portfolio_type
@@ -55,14 +56,14 @@ class main():
 
     @property
     def window(self) -> int:
-        """Returns the current rolling window size | 返回当前滚动窗口大小"""
+        """Returns the rolling window shared by this portfolio type | 返回当前资产类型各表共享的滚动窗口"""
         if not hasattr(self, '_window'):
             self._window = 1
         return self._window
 
     @window.setter
     def window(self, v: int) -> None:
-        """Sets the rolling window across all tables | 为所有表设置滚动窗口"""
+        """Sets the rolling window on every table reader when changed | 窗口变化时更新该资产类型的全部表读取器"""
         if self.window != v:
             tables = TABLE_DIC.get(self.portfolio_type).keys()
             for i in tables:
@@ -88,13 +89,15 @@ class main():
         end : Union[str, pd.Timestamp]
             The end trading day.
         window : int
-            The number of days to include. Default is 1.
+            Rolling window applied to every table reader. Default is 1.
+            Pass None when start is supplied.
         start : Optional[Union[str, pd.Timestamp]]
-            The optional start bound. Default is None.
+            Optional start bound. When supplied, pass window=None.
         table : str
-            The table suffix (e.g., 'eodprices'). Default is 'eodprices'.
+            Table suffix appended to portfolio_type, e.g. 'eodprices' selects
+            'astockeodprices'. Default is 'eodprices'.
         **kwargs : Any
-            Additional keyword arguments.
+            Reserved; not forwarded to the table reader.
 
         Returns
         -------
@@ -108,13 +111,15 @@ class main():
         end : Union[str, pd.Timestamp]
             结束交易日.
         window : int
-            包含的天数. 默认为 1.
+            应用到全部表读取器的滚动窗口. 默认为 1.
+            指定 start 时传入 None.
         start : Optional[Union[str, pd.Timestamp]]
-            可选的起始边界. 默认为 None.
+            可选的起始边界. 指定时必须令 window=None.
         table : str
-            表后缀 (例如 'eodprices'). 默认为 'eodprices'.
+            拼接到 portfolio_type 后的表后缀, 例如 'eodprices' 会选择
+            'astockeodprices'. 默认为 'eodprices'.
         **kwargs : Any
-            额外的关键字参数.
+            保留参数, 不会传给表读取器.
 
         返回
         ----
@@ -122,6 +127,7 @@ class main():
             请求的数据切片.
         -----------------------------------------------------------------------
         """
+        # Propagate the window to every table reader. | 将窗口同步到全部表读取器.
         self.window = window
         table = getattr(self, f"{self.portfolio_type}{table}")
         return table(start, end, window)
@@ -134,32 +140,40 @@ class main():
     ) -> Union[pd.Series, pd.DataFrame]:
         """
         =======================================================================
-        Shifts the end day by n trading days and reads the corresponding data.
+        Shifts by n calendar positions from the latest cached date and reads
+        a window ending there. Raises ValueError when there are too few
+        calendar positions in the requested direction.
 
         Parameters
         ----------
         n : int
-            The number of days to shift (negative for backward). Default is 1.
+            Calendar positions to move from the latest cached date. Positive
+            moves to later dates, negative to earlier dates, zero keeps it.
+            Default is 1.
         calendar : str
-            The calendar day set to use. Default is 'trade_days'.
+            Calendar series used for positions ('trade_days' or
+            'calendar_days'). Default is 'trade_days'.
         table : str
-            The table suffix. Default is 'eodprices'.
+            Table suffix appended to portfolio_type. Default is 'eodprices'.
 
         Returns
         -------
         Union[pd.Series, pd.DataFrame]
             The data slice ending at the shifted day.
         -----------------------------------------------------------------------
-        将结束日期平移 n 个交易日后读取对应数据.
+        从最新缓存日期起按日历位置平移 n 期, 读取以平移后日期结束的窗口.
+        请求方向上可用日历位置不足时抛出 ValueError.
 
         参数
         ----
         n : int
-            平移的天数 (负数表示向后). 默认为 1.
+            从最新缓存日期起移动的日历位置数. 正数移动到更晚日期,
+            负数移动到更早日期, 零保持原日期. 默认为 1.
         calendar : str
-            使用的日历日期集. 默认为 'trade_days'.
+            用于确定位置的日历序列 ('trade_days' 或 'calendar_days').
+            默认为 'trade_days'.
         table : str
-            表后缀. 默认为 'eodprices'.
+            拼接到 portfolio_type 后的表后缀. 默认为 'eodprices'.
 
         返回
         ----

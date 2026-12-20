@@ -1,4 +1,4 @@
-"""Lazy rolling residuals | 延迟生成窗口残差，保留原始行列方向。"""
+"""Lazy rolling residuals | 延迟生成窗口残差,保留原始行列方向."""
 import numpy as np
 from numba import njit, prange
 from numpy.lib.stride_tricks import sliding_window_view
@@ -9,7 +9,7 @@ from .core import fast_std
 
 @njit(cache=True, parallel=True)
 def cross_residual(y, xs, coef, const, out):
-    """Write residuals once, without per-factor panel temporaries. | 截面残差单次写入。"""
+    """Write residuals once, without per-factor panel temporaries. | 截面残差单次写入."""
     for g in prange(y.shape[0]):
         for t in range(y.shape[1]):
             value = y[g, t]
@@ -22,7 +22,7 @@ def cross_residual(y, xs, coef, const, out):
 
 @njit(cache=True)
 def _direct_std(y, x, start, p, alpha, beta):
-    """Stable fallback for cancellation | 近乎完美拟合时直接累加残差平方。"""
+    """Stable fallback for cancellation | 近乎完美拟合时直接累加残差平方."""
     total = 0.0
     count = 0
     for t in range(start, start + p):
@@ -36,7 +36,7 @@ def _direct_std(y, x, start, p, alpha, beta):
 @njit(cache=True, parallel=True)
 def _rolling_std(y, x, coef, const, p):
     """Slide raw, unweighted moments; the fitted coefficients may be weighted.
-    回归可以加权，残差仍按原版等权统计。每隔 p 个窗口重建一次以限制误差。
+    回归可以加权,残差仍按原版等权统计.每隔 p 个窗口重建一次以限制误差.
     """
     out = np.empty(coef.shape[:2], dtype=y.dtype)
     for g in prange(y.shape[0]):
@@ -78,7 +78,7 @@ def _rolling_std(y, x, coef, const, p):
                 continue
             total = syy + alpha * (count * alpha - 2 * sy) + beta * (beta * sxx + 2 * (alpha * sx - sxy))
             # Include expired observations in the roundoff bound, not in the result.
-            # 极端值移出窗口后也可能留下舍入误差；退回逐项计算而非硬截为零。
+            # 极端值移出窗口后也可能留下舍入误差;退回逐项计算而非硬截为零.
             scale = scale_y + count * alpha * alpha + beta * beta * scale_x
             if nonfinite or not np.isfinite(total) or total <= 1e-7 * scale:
                 out[g, start] = _direct_std(response, predictor, start, p, alpha, beta)
@@ -89,7 +89,7 @@ def _rolling_std(y, x, coef, const, p):
 
 @njit(cache=True, parallel=True)
 def _window_std(y, xs, coef, const, p):
-    """Unweighted RMS of raw residuals, including in WLS | 与原版相同，使用未加权残差。"""
+    """Unweighted RMS of raw residuals, including in WLS | 与原版相同,使用未加权残差."""
     out = np.empty(coef.shape[:2], dtype=y.dtype)
     for g in prange(y.shape[0]):
         for start in range(coef.shape[1]):
@@ -108,7 +108,9 @@ def _window_std(y, xs, coef, const, p):
 
 
 class rolling_residual:
-    """Window dimension is last. | 前两维对应 index、columns，末维为窗口样本。"""
+    """Lazy rolling residuals with window dimension last. .std() returns the uncentered RMS;
+    .centered_std() returns centered deviation. | 延迟计算的滚动残差, 窗口维度在末尾.
+    .std() 返回未去均值均方根; .centered_std() 返回去均值标准差."""
 
     def __init__(self, y, xs, coef, const, p, axis, index, columns):
         self._y, self._xs, self._coef = y, xs, coef
@@ -122,7 +124,7 @@ class rolling_residual:
     def _blocks(self, block_size):
         if block_size is None:
             # Bound working memory even when the panel has millions of groups.
-            # 默认每块最多约一百万个窗口元素，至少处理一组。
+            # 默认每块最多约一百万个窗口元素,至少处理一组.
             block_size = max(1, 1_000_000 // (self._p * self._coef.shape[1]))
         if not isinstance(block_size, (int, np.integer)) or block_size < 1:
             raise ValueError('block_size must be a positive integer')
@@ -139,24 +141,24 @@ class rolling_residual:
             yield group, fitted
 
     def iter_blocks(self, block_size=None):
-        """Concatenate on axis 1 - neu_axis | 按非回归轴分块，依次拼接即为 values。"""
+        """Concatenate on axis 1 - neu_axis | 按非回归轴分块,依次拼接即为 values."""
         for _, block in self._blocks(block_size):
             yield self._orient(block)
 
     @property
     def values(self):
-        """Materialize on request, without caching a potentially huge array. | 按需展开，不缓存。"""
+        """Materialize on request, without caching a potentially huge array. | 按需展开,不缓存."""
         result = np.empty((*self._coef.shape[:2], self._p), dtype=self._y.dtype)
         for group, block in self._blocks(None):
             result[group] = block
         return self._orient(result)
 
     def std(self, values=None):
-        """Uncentered residual RMS, not centered deviation. | 保留原版残差均方根口径。"""
+        """Uncentered, unweighted residual RMS along the last axis. values uses fast_std | 沿末尾轴返回未去均值,未加权的残差均方根; 传入 values 时使用 fast_std"""
         if values is not None:
             return fast_std(values)
         # Window-relative predictors move with each window and cannot reuse moments.
-        # 趋势模板随窗口移动，多因子和窗口模板继续逐窗计算。
+        # 趋势模板随窗口移动,多因子和窗口模板继续逐窗计算.
         if len(self._xs) == 1 and self._xs[0].shape[1] == self._y.shape[1]:
             return self._orient(_rolling_std(self._y, self._xs[0], self._coef, self._const, self._p))
         return self._orient(_window_std(self._y, self._xs, self._coef, self._const, self._p))
@@ -168,19 +170,23 @@ class rolling_residual:
         return self._orient(result)
 
     def mean(self):
+        """Mean residual per window, ignoring NaNs | 每个窗口内忽略 NaN 的残差均值"""
         return self._reduce(np.nanmean)
 
     def centered_std(self, ddof=0):
+        """Centered residual standard deviation with configurable ddof | 可配置 ddof 的去均值残差标准差"""
         return self._reduce(np.nanstd, ddof=ddof)
 
     def skew(self):
+        """Residual skewness per window, ignoring NaNs | 每个窗口内忽略 NaN 的残差偏度"""
         from scipy.stats import skew
         return self._reduce(skew, nan_policy='omit')
 
     def kurt(self):
+        """Residual kurtosis per window, ignoring NaNs | 每个窗口内忽略 NaN 的残差峰度"""
         from scipy.stats import kurtosis
         return self._reduce(kurtosis, nan_policy='omit')
 
     def apply(self, func):
-        """Apply a scalar-returning function to each 1-D residual window. | 自定义逐窗口标量统计。"""
+        """Apply a scalar-returning function to each 1-D residual window. | 自定义逐窗口标量统计."""
         return self._reduce(lambda block, axis: np.apply_along_axis(func, axis, block))

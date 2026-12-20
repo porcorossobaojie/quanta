@@ -2,41 +2,42 @@
 
 Summary
 -------
-    The `tools` submodule provides specialized utility functions for data 
-    cleaning, transformation, and low-level array manipulation. It includes 
-    efficient implementations for forward-filling sparse data, sign-preserved 
-    logarithmic transformations, and high-performance rolling window creation 
-    using NumPy strides.
+    `tools` provides row alignment, end-of-column shifting, log transformations
+    and NumPy rolling helpers. DataFrame exposes fillna, shift, log and
+    array_roll; Series exposes only log. halflife is bound to pd.tools, and
+    array_roll is also available there for NumPy arrays.
 
-    Accessed via the `.tools` accessor on Pandas DataFrame or Series.
+Module Structure
+----------------
 
-Key Functions
--------------
-    I   Data Cleaning & Filling
-        -- `.tools.fillna()`: Efficiently forward-fills a DataFrame to match 
-            a new index, extending the dataset as needed.
-        -- `.tools.shift()`: Iteratively shifts data down to fill specific 
-            terminal NaN values.
+```text
+tools/
+├── __init__.py             # Package marker
+├── core.py                 # Row alignment, shifting, log and array helpers
+├── main.py                 # Register accessors and bind pd.tools helpers
+└── dev.py                  # Development placeholder
+```
 
-    II  Transformations & Array Utilities
-        -- `.tools.log()`: Sign-preserved or standard log transformation, 
-            ideal for handling financial data with both positive and negative 
-            values.
-        -- `.tools.halflife()`: Generates exponential decay weights based 
-            on a given half-life.
-        -- `.tools.array_roll()`: Creates a high-performance rolling window 
-            view of a NumPy array using stride tricks, returning a 3D structure.
+Public API
+----------
 
-Examples
---------
-    # Apply sign-preserved log to handle negative returns
-    log_rets = returns_df.tools.log()
+```text
+# core.py
+tools.core        fillna(df_obj, fill_list)              Align rows by latest prior source row; no value fill
+                  shift(df_obj, n)                       Shift end-NaN columns down, in-place
+                  log(df_obj, bias_adj, abs_adj)         Signed or plain log; defaults bias=1, abs=True
+                  halflife(window, halflife)             Normalized old-to-new decay weights (float32)
+                  array_roll(array_2D, periods)          Row-wise sliding view; shape (n-w+1, w, cols)
 
-    # Extend a factor DataFrame to match a list of trading dates
-    full_df = sparse_df.tools.fillna(fill_list=trading_dates)
-
-    # Generate decay weights for a 20-day window
-    weights = pd.tools.halflife(20, 10)
+# main.py
+DataFrame.tools   fillna(fill_list)                      Output index is fill_list; source NaNs stay
+                  shift(n)                               Default n=1; modifies and returns this frame
+                  log(bias_adj, abs_adj)                 Signed log by default; same shape as input
+                  array_roll(periods)                    Uses DataFrame.values; returns a NumPy view
+Series.tools      log(bias_adj, abs_adj)                 Signed log by default; returns a Series
+pd.tools          halflife(window, halflife)             Standalone normalized decay weights
+                  array_roll(array_2D, periods)          Standalone NumPy sliding-window view
+```
 
 ---
 
@@ -44,33 +45,38 @@ Examples
 
 概要
 ----
-    `tools` 子模块提供了用于数据清洗, 变换和底层数组操作的专用实用函数. 
-    它包括高效的稀疏数据前向填充, 符号保留的对数变换以及使用 NumPy 步长
-    的高性能滚动窗口创建.
+    `tools` 提供行对齐, 列末位移, 对数变换及 NumPy 滚动辅助函数.
+    DataFrame 提供 fillna, shift, log 和 array_roll; Series 仅提供 log.
+    halflife 绑定到 pd.tools, array_roll 也可通过该入口操作 NumPy 数组.
 
-    通过 Pandas DataFrame 或 Series 上的 `.tools` 访问器进行调用.
-
-核心函数
+模块结构
 --------
-    I   数据清洗与填充
-        -- `.tools.fillna()`: 高效地前向填充 DataFrame 以匹配新索引, 
-            并根据需要扩展数据集.
-        -- `.tools.shift()`: 迭代向下移动数据以填充特定的末端 NaN 值.
 
-    II  变换与数组工具
-        -- `.tools.log()`: 符号保留或标准的对数变换, 非常适合处理同时
-            具有正值和负值的金融数据.
-        -- `.tools.halflife()`: 根据给定的半衰期生成指数衰减权重.
-        -- `.tools.array_roll()`: 使用步长技巧从 NumPy 数组创建高性能
-            滚动窗口视图, 返回 3D 结构.
+```text
+tools/
+├── __init__.py             # 包初始化文件
+├── core.py                 # 行对齐, 位移, 对数及数组辅助函数
+├── main.py                 # 注册访问器并绑定 pd.tools 辅助函数
+└── dev.py                  # 开发占位文件
+```
 
-示例
-----
-    # 应用符号保留的对数处理以应对负收益率
-    log_rets = returns_df.tools.log()
+公开接口
+--------
 
-    # 扩展因子 DataFrame 以匹配交易日期列表
-    full_df = sparse_df.tools.fillna(fill_list=trading_dates)
+```text
+# core.py
+tools.core        fillna(df_obj, fill_list)              按此前最新源行对齐; 不填充行内缺失值
+                  shift(df_obj, n)                       将末行 NaN 的列下移; 原地修改
+                  log(df_obj, bias_adj, abs_adj)         符号保留或普通对数; 默认 bias=1, abs=True
+                  halflife(window, halflife)             从旧到新且归一化的衰减权重 (float32)
+                  array_roll(array_2D, periods)          按行生成的窗口视图; 形状 (n-w+1, w, 列数)
 
-    # 为 20 日窗口生成衰减权重
-    weights = pd.tools.halflife(20, 10)
+# main.py
+DataFrame.tools   fillna(fill_list)                      输出索引为 fill_list; 源 NaN 保留
+                  shift(n)                               n 默认 1; 原地修改并返回当前框架
+                  log(bias_adj, abs_adj)                 默认符号保留对数; 形状与输入一致
+                  array_roll(periods)                    使用 DataFrame.values; 返回 NumPy 视图
+Series.tools      log(bias_adj, abs_adj)                 默认符号保留对数; 返回 Series
+pd.tools          halflife(window, halflife)             独立的归一化衰减权重
+                  array_roll(array_2D, periods)          独立的 NumPy 滑动窗口视图
+```

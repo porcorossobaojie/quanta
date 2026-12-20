@@ -15,9 +15,11 @@ MODULE_DIR = __name__.split('.')[-2]
 class main:
     """
     ===========================================================================
-    Pandas Series accessor for rolling window operations.
+    Pandas Series accessor for rolling window operations. ts_rank() returns
+    a Series; max() and min() currently raise AttributeError for Series input.
     ---------------------------------------------------------------------------
-    用于滚动窗口操作的 Pandas Series 访问器.
+    用于滚动窗口操作的 Pandas Series 访问器. ts_rank() 返回 Series;
+    Series 输入的 max() 和 min() 当前会抛出 AttributeError.
     ---------------------------------------------------------------------------
     """
 
@@ -39,7 +41,8 @@ class main:
         window : int
             The size of the rolling window.
         min_periods : Optional[int]
-            Minimum number of observations in window required to have a value.
+            Minimum number of non-null observations required in the window.
+            Default is None, which uses window.
 
         Returns
         -------
@@ -53,7 +56,7 @@ class main:
         window : int
             滚动窗口的大小.
         min_periods : Optional[int]
-            窗口中需要有值的最小观测数.
+            窗口中所需的非空观测数. 默认为 None, 此时使用 window.
 
         返回
         ----
@@ -92,7 +95,8 @@ class main():
         window : int
             The size of the rolling window.
         min_periods : Optional[int]
-            Minimum number of observations in window required to have a value.
+            Minimum number of non-null observations required in the window.
+            Default is None, which uses window.
 
         Returns
         -------
@@ -106,7 +110,7 @@ class main():
         window : int
             滚动窗口的大小.
         min_periods : Optional[int]
-            窗口中需要有值的最小观测数.
+            窗口中所需的非空观测数. 默认为 None, 此时使用 window.
 
         返回
         ----

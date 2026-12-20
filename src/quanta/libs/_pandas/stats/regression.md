@@ -11,7 +11,7 @@
 
 用一个解释变量表示，两者都在做 `y = α + βx + e`。例如，今天某只股票的原始因子为 8，模型用截距和因子暴露解释了 7，那么残差就是 `8 - 7 = 1`。这个 `1` 本身就可以继续参与排序、合成或下一次回归，因此**残差不是只能用来算波动率的中间变量**。
 
-新版改变的是计算过程：原版把数据拼成三维数组，逐窗口重新求解，再根据需要一次性生成全部残差；新版把各输入分开保存，能复用的窗口统计量就复用，最后按调用者需要返回残差。以下讨论的是 [DataFrame 的 `stats.neutral` 接口](./main.py#L65-L86)，不是另一个 `stats.OLS` 接口。
+新版改变的是计算过程：原版把数据拼成三维数组，逐窗口重新求解，再根据需要一次性生成全部残差；新版把各输入分开保存，能复用的窗口统计量就复用，最后按调用者需要返回残差。以下讨论的是 [DataFrame 的 `stats.neutral` 接口](./main.py#L64-L96)，不是另一个 `stats.OLS` 接口。
 
 ## 1. 原版代码：先看数据怎样从 `raw` 变成 `params` 和 `resids`
 
@@ -138,7 +138,7 @@ else:
 
 ## 2. 新版如何逐段复现原版？
 
-新版入口仍是 [core.neutral](./core.py#L317-L330)。它把原来一个函数中的工作拆成三部分：[_neutral.py](./_neutral.py#L93-L151) 组织数据和输出，[_regression.py](./_regression.py#L19-L158) 求系数，[_residual.py](./_residual.py#L10-L186) 计算残差。下面按旧代码的执行顺序看，不必按文件顺序读。
+新版入口仍是 [core.neutral](./core.py#L368-L460)。它把原来一个函数中的工作拆成三部分：[_neutral.py](./_neutral.py#L93-L151) 组织数据和输出，[_regression.py](./_regression.py#L19-L158) 求系数，[_residual.py](./_residual.py#L10-L192) 计算残差。下面按旧代码的执行顺序看，不必按文件顺序读。
 
 ### 2.1 `raw` 和 `reindex_like` → `y`、`xs`、`weights`
 
@@ -277,7 +277,7 @@ ranked = fit.resid.rank(axis=1, pct=True)
 
 **滚动：** 假设窗口为 5 天，第 3 天同时出现在第 0–4 天和第 1–5 天两个窗口中。它的 `x` 和 `y` 相同，但两个窗口的 `α` 和 `β` 可能不同，因此有两个残差。只保留每天一个末端残差，就无法复现原版的全部窗口统计。
 
-新版的 [rolling_residual](./_residual.py#L110-L186) 保留输入快照和系数，等你选择用途。延迟生成不等于完全不占内存，它避免的是默认分配整个三维结果。
+新版的 [rolling_residual](./_residual.py#L110-L192) 保留输入快照和系数，等你选择用途。延迟生成不等于完全不占内存，它避免的是默认分配整个三维结果。
 
 | 你的目的 | 新版写法 | 实际行为 |
 |---|---|---|
@@ -381,10 +381,10 @@ print(fit.resid)
 
 | 想核对的内容 | 代码位置 |
 |---|---|
-| 公开参数、默认值、新旧入口 | [main.py](./main.py#L65-L86) · [core.py](./core.py#L317-L330) · [旧访问器对照](../../../../../tests/neutral_reference.py#L391-L394) |
+| 公开参数、默认值、新旧入口 | [main.py](./main.py#L64-L96) · [core.py](./core.py#L368-L460) · [旧访问器对照](../../../../../tests/neutral_reference.py#L391-L394) |
 | 样本标签、权重、截面分块和滚动分派 | [_neutral.py](./_neutral.py#L16-L151) |
 | 一元五个和、多元上三角累加 | [_regression.py](./_regression.py#L19-L158) |
-| 非滚动残差、滚动统计和分块展开 | [_residual.py](./_residual.py#L10-L186) |
+| 非滚动残差、滚动统计和分块展开 | [_residual.py](./_residual.py#L10-L192) |
 | 用独立 `lstsq` 检查 WLS、两个轴以及不同窗口模式 | [test_neutral.py](../../../../../tests/test_neutral.py#L13-L66) |
 | 旧版布局、共享向量、延迟残差与滑窗重建 | [test_neutral.py](../../../../../tests/test_neutral.py#L69-L160) |
 

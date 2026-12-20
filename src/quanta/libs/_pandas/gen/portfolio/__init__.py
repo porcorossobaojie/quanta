@@ -148,7 +148,8 @@ def _calculate(
         fillna is True, otherwise before alignment.
     roll : int
         Forward arithmetic mean window including the current row, default 1.
-        Incomplete windows have missing returns.
+        It averages the current and next roll-1 rows; trailing rows without
+        a complete window are NaN.
     fillna : bool
         Carry entire signal and weight rows to new dates, not missing cells
         within a row. Accessors default to True.
@@ -164,7 +165,9 @@ def _calculate(
     Returns
     -------
     pd.DataFrame or PortfolioResult
-        Returns by date and group. With return_stats=True, also provide count,
+        Returns by date and group. Rows with no assigned members are omitted.
+        Columns are sorted group labels (lexicographic for string labels).
+        With return_stats=True, returns a PortfolioResult containing count,
         valid_count, weight_sum and coverage on the same axes.
     ---------------------------------------------------------------------------
     对齐标签或整数编码, 在统一日历上聚合收益.
@@ -180,7 +183,8 @@ def _calculate(
     shift : int
         分组信号滞后行数, 默认 1. fillna=True 时先扩展至收益日历再移位, 否则先按原始行移位.
     roll : int
-        含当日的向前算术平均窗口, 默认 1. 窗口不完整时收益缺失.
+        含当日的向前算术平均窗口, 默认 1. 对当前行及之后 roll-1 行取均值;
+        末尾不足完整窗口的行为 NaN.
     fillna : bool
         按整行延续分组信号及权重至新增日期, 不填补原有行内的缺失值. 访问器默认 True.
     return_stats : bool
@@ -193,7 +197,9 @@ def _calculate(
     返回
     --
     pd.DataFrame or PortfolioResult
-        行是日期, 列是组合. return_stats=True 时还返回同轴的成员数, 有效数, 权重和及覆盖率.
+        行是日期, 列是组合. 没有分配成员的日期会被省略.
+        列按标签排序 (字符串标签按字典序). return_stats=True 时返回
+        PortfolioResult, 包含同轴的 count, valid_count, weight_sum 和 coverage.
     ---------------------------------------------------------------------------
     """
     for name, value, lower in [('weight_shift', weight_shift, 0), ('min_count', min_count, 1)]:
@@ -292,7 +298,8 @@ def portfolio(
         fillna is True, otherwise before alignment.
     roll : int
         Forward arithmetic mean window including the current row, default 1.
-        Incomplete windows have missing returns.
+        It averages the current and next roll-1 rows; trailing rows without
+        a complete window are NaN.
     fillna : bool
         Carry entire signal and weight rows to new dates, not missing cells
         within a row. Accessors default to True.
@@ -308,7 +315,9 @@ def portfolio(
     Returns
     -------
     pd.DataFrame or PortfolioResult
-        Returns by date and group. With return_stats=True, also provide count,
+        Returns by date and group. Rows with no assigned members are omitted.
+        Columns are sorted group labels (lexicographic for string labels).
+        With return_stats=True, returns a PortfolioResult containing count,
         valid_count, weight_sum and coverage on the same axes.
     ---------------------------------------------------------------------------
     按照已有分组标签聚合收益. 独立函数默认 fillna=False.
@@ -324,7 +333,8 @@ def portfolio(
     shift : int
         分组信号滞后行数, 默认 1. fillna=True 时先扩展至收益日历再移位, 否则先按原始行移位.
     roll : int
-        含当日的向前算术平均窗口, 默认 1. 窗口不完整时收益缺失.
+        含当日的向前算术平均窗口, 默认 1. 对当前行及之后 roll-1 行取均值;
+        末尾不足完整窗口的行为 NaN.
     fillna : bool
         按整行延续分组信号及权重至新增日期, 不填补原有行内的缺失值. 访问器默认 True.
     return_stats : bool
@@ -337,7 +347,9 @@ def portfolio(
     返回
     --
     pd.DataFrame or PortfolioResult
-        行是日期, 列是组合. return_stats=True 时还返回同轴的成员数, 有效数, 权重和及覆盖率.
+        行是日期, 列是组合. 没有分配成员的日期会被省略.
+        列按标签排序 (字符串标签按字典序). return_stats=True 时返回
+        PortfolioResult, 包含同轴的 count, valid_count, weight_sum 和 coverage.
     ---------------------------------------------------------------------------
     """
     return _calculate(df_obj, returns, weight, shift, roll, fillna,
@@ -367,16 +379,20 @@ def group_return(
     ----------
     df : pd.DataFrame
         Dates by assets, or by (factor, asset) pairs. Selected factors share
-        the intersection of their asset columns.
+        the sorted intersection of their asset columns.
     returns : pd.DataFrame
         Asset returns. The sorted index sets the output calendar.
     rule : int, list, np.ndarray or dict
-        Bin count, increasing edges from 0 to 1, or rules in factor order. A
-        rank on an upper edge stays in that bin. The accessor defaults to ten
-        bins.
+        Bin count, increasing edges from 0 to 1, or a dict of rules. A dict
+        selects factors and their order; otherwise all factors use first-
+        appearance order. Percentiles equal to an upper edge stay in that bin;
+        equal values receive sequential ranks and may cross a bin boundary.
+        The function defaults to ten bins.
     order : bool
-        True ranks within each parent. False ranks each factor independently on
-        its own non-missing values.
+        True ranks the first factor independently and later factors within each
+        parent. False ranks every factor independently. Independent sorts
+        exclude any missing factor; conditional sorts exclude a missing first
+        factor but retain later missing values as digit 0.
     weight : pd.DataFrame, optional
         Raw asset weights. None gives equal weights.
     shift : int
@@ -384,7 +400,8 @@ def group_return(
         fillna is True, otherwise before alignment.
     roll : int
         Forward arithmetic mean window including the current row, default 1.
-        Incomplete windows have missing returns.
+        It averages the current and next roll-1 rows; trailing rows without
+        a complete window are NaN.
     fillna : bool
         Carry entire signal and weight rows to new dates, not missing cells
         within a row. Accessors default to True.
@@ -400,7 +417,9 @@ def group_return(
     Returns
     -------
     pd.DataFrame or PortfolioResult
-        Returns by date and group. With return_stats=True, also provide count,
+        Returns by date and group. Rows with no assigned members are omitted.
+        Columns are sorted group labels (lexicographic for string labels).
+        With return_stats=True, returns a PortfolioResult containing count,
         valid_count, weight_sum and coverage on the same axes.
     ---------------------------------------------------------------------------
     直接用因子编码计算组合收益, 不生成整张字符串标签表. 默认独立分组.
@@ -408,19 +427,23 @@ def group_return(
     参数
     --
     df : pd.DataFrame
-        行是日期, 列为资产或 (因子, 资产). 多因子取所选因子资产列的交集.
+        行是日期, 列为资产或 (因子, 资产). 多因子取所选因子资产列的交集并升序排列.
     returns : pd.DataFrame
         资产收益率. 排序后的日期索引决定输出日历.
     rule : int, list, np.ndarray or dict
-        等分组数, 从 0 到 1 严格递增的边界, 或按因子顺序给出的规则字典. 分位数恰好等于上界时归入本组. 访问器默认十组.
+        等分组数, 从 0 到 1 严格递增的边界, 或规则字典. 字典键选择因子并决定顺序;
+        否则所有因子按首次出现顺序处理. 百分位等于上界时留在该组; 相同数值获得
+        连续排名, 可能跨越分箱边界. 本函数默认十组.
     order : bool
-        True 在各父组内排名. False 对各因子的非缺失值分别做全截面排名.
+        True 时首因子独立排名, 后续因子在各父组内排名. False 时每个因子独立排名.
+        独立分组排除任一因子缺失; 条件分组排除首因子缺失, 后续因子缺失时保留 0 位.
     weight : pd.DataFrame, optional
         原始资产权重. 默认 None, 表示等权.
     shift : int
         分组信号滞后行数, 默认 1. fillna=True 时先扩展至收益日历再移位, 否则先按原始行移位.
     roll : int
-        含当日的向前算术平均窗口, 默认 1. 窗口不完整时收益缺失.
+        含当日的向前算术平均窗口, 默认 1. 对当前行及之后 roll-1 行取均值;
+        末尾不足完整窗口的行为 NaN.
     fillna : bool
         按整行延续分组信号及权重至新增日期, 不填补原有行内的缺失值. 访问器默认 True.
     return_stats : bool
@@ -433,7 +456,9 @@ def group_return(
     返回
     --
     pd.DataFrame or PortfolioResult
-        行是日期, 列是组合. return_stats=True 时还返回同轴的成员数, 有效数, 权重和及覆盖率.
+        行是日期, 列是组合. 没有分配成员的日期会被省略.
+        列按标签排序 (字符串标签按字典序). return_stats=True 时返回
+        PortfolioResult, 包含同轴的 count, valid_count, weight_sum 和 coverage.
     ---------------------------------------------------------------------------
     """
     return _calculate(group_codes(df, rule, order), returns, weight, shift, roll,

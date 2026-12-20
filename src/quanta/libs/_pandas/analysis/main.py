@@ -16,9 +16,11 @@ MODULE_DIR = __name__.split('.')[-2]
 class main():
     """
     ===========================================================================
-    Pandas Series accessor for quantitative analysis operations.
+    Pandas Series accessor for quantitative analysis. It exposes maxdown
+    and sharpe; iscumprod defaults to True for maxdown and False for sharpe.
     ---------------------------------------------------------------------------
-    用于量化分析操作的 Pandas Series 访问器.
+    用于量化分析的 Pandas Series 访问器. 提供 maxdown 和 sharpe;
+    两者的 iscumprod 默认值分别为 True 和 False.
     ---------------------------------------------------------------------------
     """
 
@@ -48,9 +50,11 @@ class main():
 class main():
     """
     ===========================================================================
-    Pandas DataFrame accessor for quantitative analysis operations.
+    Pandas DataFrame accessor for quantitative analysis. It exposes
+    maxdown, sharpe and effective; iscumprod defaults to False.
     ---------------------------------------------------------------------------
-    用于量化分析操作的 Pandas DataFrame 访问器.
+    用于量化分析的 Pandas DataFrame 访问器. 提供 maxdown, sharpe 和
+    effective; maxdown 与 sharpe 的 iscumprod 默认为 False.
     ---------------------------------------------------------------------------
     """
 

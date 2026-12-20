@@ -14,7 +14,8 @@ def rank_into(
 ) -> None:
     """
     ===========================================================================
-    Append one factor digit in place across dates in parallel.
+    Append one factor digit in place across dates in parallel. Equal values
+    receive sequential ranks rather than averaged ranks.
 
     Parameters
     ----------
@@ -37,7 +38,7 @@ def rank_into(
     None
         The new digit is written to codes.
     ---------------------------------------------------------------------------
-    按日期并行, 原地追加一位因子组号.
+    按日期并行, 原地追加一位因子组号. 相同数值获得连续排名而非平均排名.
 
     参数
     --
@@ -76,6 +77,7 @@ def _rank_row(
     """
     ===========================================================================
     Sort one cross-section once and advance a separate rank for each parent.
+    Equal values receive sequential ranks rather than averaged ranks.
 
     Parameters
     ----------
@@ -98,7 +100,7 @@ def _rank_row(
     None
         The new digit is written to codes.
     ---------------------------------------------------------------------------
-    单日截面只排序一次, 分别推进各父组的名次.
+    单日截面只排序一次, 分别推进各父组的名次. 相同数值获得连续排名而非平均排名.
 
     参数
     --
@@ -155,8 +157,8 @@ def _rank_row(
         valid_values[valid_size] = values[j]
         valid_size += 1
 
-    # Preserve tie order with one sort and one cursor per parent.
-    # 一次排序保留并列值顺序, 各父组单独推进排名.
+    # Sort once; ties take consecutive ranks from each parent cursor.
+    # 一次排序; 并列值由各父组游标依次获得连续排名.
     for k in np.argsort(valid_values[:valid_size]):
         parent_id = parents[k]
         ranks[parent_id] += 1

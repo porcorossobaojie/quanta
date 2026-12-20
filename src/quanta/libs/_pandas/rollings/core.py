@@ -155,19 +155,22 @@ class _meta():
     def _min_periods_mask(self) -> pd.DataFrame:
         """
         =======================================================================
-        Generates a mask indicating where the minimum periods condition is met.
+        Returns the rolling count of non-null values in each full window.
+        Rows before the first full window are NaN. Callers compare this table
+        with self.min_periods.
 
         Returns
         -------
         pd.DataFrame
-            A DataFrame indicating if the minimum periods condition is met.
+            Rolling non-null counts; NaN before the first full window.
         -----------------------------------------------------------------------
-        生成一个掩码, 指示满足最小周期数条件的位置.
+        返回每个完整窗口内的非空值计数. 首个完整窗口之前的行是 NaN.
+        调用方用该表与 self.min_periods 比较.
 
         返回
         ----
         pd.DataFrame
-            指示每个位置是否满足最小周期条件的 DataFrame.
+            滚动非空计数; 首个完整窗口之前为 NaN.
         -----------------------------------------------------------------------
         """
         if not hasattr(self, '_min_periods_mask_'):
@@ -184,7 +187,10 @@ class _meta():
     ) -> pd.DataFrame:
         """
         =======================================================================
-        Performs the core rolling window calculation.
+        Performs the core rolling window calculation. Results start at the
+        first full window (index window-1). Multiple values returned by
+        ts_func for each window use an (input index, RANGE) MultiIndex. min_periods
+        filtering is applied by the callers.
 
         Parameters
         ----------
@@ -202,7 +208,9 @@ class _meta():
         pd.DataFrame
             A DataFrame containing the results of the rolling operation.
         -----------------------------------------------------------------------
-        执行核心滚动窗口计算.
+        执行核心滚动窗口计算. 结果从第一个完整窗口开始 (索引 window-1).
+        ts_func 在每个窗口返回多个值时, 行索引使用 (输入索引, RANGE) 多重索引.
+        min_periods 过滤由调用方执行.
 
         参数
         ----
@@ -284,9 +292,11 @@ class _meta():
 class _max(_meta):
     """
     ===========================================================================
-    A class for calculating rolling maximums and related statistics.
+    Selects the largest count values in each rolling window and provides
+    aggregations. _min inherits these methods for the smallest values.
     ---------------------------------------------------------------------------
-    用于计算滚动最大值和相关统计数据的类.
+    在每个滚动窗口中选择最大的 count 个值并提供聚合方法.
+    _min 继承这些方法以处理最小值.
     ---------------------------------------------------------------------------
     """
 
@@ -326,19 +336,21 @@ class _max(_meta):
     def mean(self) -> pd.DataFrame:
         """
         =======================================================================
-        Calculates the rolling mean of the maximum values within each window.
+        Calculates the rolling mean of the selected count values in each
+        window. Values are largest for _max and smallest for _min.
 
         Returns
         -------
         pd.DataFrame
-            A DataFrame with the rolling mean of maximums.
+            Selected-value mean per window, using the input index.
         -----------------------------------------------------------------------
-        计算每个窗口内最大值的滚动平均值.
+        计算每个窗口中选中的 count 个值的滚动均值.
+        _max 选择最大值, _min 选择最小值.
 
         返回
         ----
         pd.DataFrame
-            包含最大值滚动平均值的 DataFrame.
+            每个窗口所选值的均值, 索引与输入一致.
         -----------------------------------------------------------------------
         """
         x = self._rolling_obj(self._masked_obj, False, np.nanmean)
@@ -349,20 +361,22 @@ class _max(_meta):
     def std(self) -> pd.DataFrame:
         """
         =======================================================================
-        Calculates the rolling standard deviation of the maximum values within
-        each window.
+        Calculates the population standard deviation (ddof=0) of the selected
+        count values in each window. Values are largest for _max and smallest
+        for _min.
 
         Returns
         -------
         pd.DataFrame
-            A DataFrame with the rolling standard deviation of maximums.
+            Selected-value standard deviation per window, using the input index.
         -----------------------------------------------------------------------
-        计算每个窗口内最大值的滚动标准差.
+        计算每个窗口中所选 count 个值的总体标准差 (ddof=0).
+        _max 选择最大值, _min 选择最小值.
 
         返回
         ----
         pd.DataFrame
-            包含最大值滚动标准差的 DataFrame.
+            每个窗口所选值的标准差, 索引与输入一致.
         -----------------------------------------------------------------------
         """
         x = self._rolling_obj(self._masked_obj, False, np.nanstd)
@@ -373,19 +387,21 @@ class _max(_meta):
     def sum(self) -> pd.DataFrame:
         """
         =======================================================================
-        Calculates the rolling sum of the maximum values within each window.
+        Calculates the sum of the selected count values in each window.
+        Values are largest for _max and smallest for _min.
 
         Returns
         -------
         pd.DataFrame
-            A DataFrame with the rolling sum of maximums.
+            Selected-value sum per window, using the input index.
         -----------------------------------------------------------------------
-        计算每个窗口内最大值的滚动和.
+        计算每个窗口中选中的 count 个值之和.
+        _max 选择最大值, _min 选择最小值.
 
         返回
         ----
         pd.DataFrame
-            包含最大值滚动和的 DataFrame.
+            每个窗口所选值的和, 索引与输入一致.
         -----------------------------------------------------------------------
         """
         x = self._rolling_obj(self._masked_obj, False, np.nansum)
@@ -400,8 +416,10 @@ class _max(_meta):
     ) -> pd.DataFrame:
         """
         =======================================================================
-        Applies a custom function to the maximum values within each rolling
-        window.
+        Applies a custom function to the selected count values in each window.
+        The function is called as function(values, axis=0, **func_kwds) with
+        masked selected values sorted ascending. It must reduce each column
+        to one value for the normal date-indexed result.
 
         Parameters
         ----------
@@ -415,7 +433,9 @@ class _max(_meta):
         pd.DataFrame
             A DataFrame with the results of the applied function.
         -----------------------------------------------------------------------
-        将自定义函数应用于每个滚动窗口内的最大值.
+        将自定义函数应用于每个窗口中选中的 count 个值.
+        调用方式为 function(values, axis=0, **func_kwds), 传入按升序排列的掩码值.
+        若需返回按日期索引的结果, 函数必须把每列归约为一个值.
 
         参数
         ----
@@ -439,19 +459,24 @@ class _max(_meta):
     def values(self) -> pd.DataFrame:
         """
         =======================================================================
-        Returns the raw maximum values within each rolling window.
+        Returns raw selected values from each full rolling window, sorted
+        ascending within the window. Results start at the first full window;
+        min_periods is not applied. Multiple values per window use an
+        (input index, RANGE) MultiIndex; a single value uses the window-end label.
 
         Returns
         -------
         pd.DataFrame
-            A DataFrame containing the maximum values for each window.
+            Selected raw values; largest for _max and smallest for _min.
         -----------------------------------------------------------------------
-        返回每个滚动窗口内的原始最大值.
+        返回每个完整滚动窗口中的原始所选值, 窗口内按升序排列.
+        结果从第一个完整窗口开始, 不应用 min_periods 过滤.
+        每窗多个值使用 (输入索引, RANGE) 多重索引; 单个值使用窗口结束索引标签.
 
         返回
         ----
         pd.DataFrame
-            包含每个窗口最大值的 DataFrame.
+            所选原始值; _max 选择最大值, _min 选择最小值.
         -----------------------------------------------------------------------
         """
         x = self._rolling_obj(self._masked_obj, False, None)
@@ -460,9 +485,12 @@ class _max(_meta):
 class _min(_max, _meta):
     """
     ===========================================================================
-    A class for calculating rolling minimums and related statistics.
+    Selects the smallest count values in each rolling window. It inherits
+    mean, std, sum, apply and values from _max; those methods operate on
+    the selected smallest values.
     ---------------------------------------------------------------------------
-    用于计算滚动最小值和相关统计数据的类.
+    在每个滚动窗口中选择最小的 count 个值. 继承 _max 的
+    mean, std, sum, apply 和 values; 这些方法作用于所选最小值.
     ---------------------------------------------------------------------------
     """
 
@@ -599,23 +627,24 @@ class _rolls():
 
         Parameters
         ----------
-        pandas_obj : pd.DataFrame
-            The input DataFrame for rolling operations.
+        pandas_obj : pd.DataFrame or pd.Series
+            Input object for rolling operations.
         window : int
             The size of the rolling window.
         min_periods : Optional[int]
-            Minimum number of observations required in the window.
+            Minimum number of non-null observations required in the window.
+            None uses window.
         -----------------------------------------------------------------------
         初始化 _rolls 类.
 
         参数
         ----
-        pandas_obj : pd.DataFrame
-            用于滚动操作的输入 DataFrame.
+        pandas_obj : pd.DataFrame 或 pd.Series
+            用于滚动操作的输入对象.
         window : int
             滚动窗口的大小.
         min_periods : Optional[int]
-            窗口中所需的最小观测数.
+            窗口中所需的最小非空观测数. None 时使用 window.
         -----------------------------------------------------------------------
         """
         self._is_series = True if isinstance(pandas_obj, pd.Series) else False
@@ -638,7 +667,8 @@ class _rolls():
         Parameters
         ----------
         count : Optional[int]
-            The number of maximum values to retrieve from each window.
+            Number of largest values to retrieve from each window. Default is
+            the window size.
 
         Returns
         -------
@@ -650,7 +680,7 @@ class _rolls():
         参数
         ----
         count : Optional[int]
-            从每个窗口中检索的最大值数量.
+            从每个窗口中检索的最大值数量. 默认为窗口大小.
 
         返回
         ----
@@ -661,6 +691,8 @@ class _rolls():
         count = self.window if count is None else count
         x = self._max_class(count)
         if self._is_series:
+            # _max has no iloc; this Series path raises AttributeError.
+            # _max 没有 iloc 属性, 该 Series 分支会抛出 AttributeError.
             x = x.iloc[:, 0]
         return x
 
@@ -676,7 +708,8 @@ class _rolls():
         Parameters
         ----------
         count : Optional[int]
-            The number of minimum values to retrieve from each window.
+            Number of smallest values to retrieve from each window. Default is
+            the window size.
 
         Returns
         -------
@@ -688,7 +721,7 @@ class _rolls():
         参数
         ----
         count : Optional[int]
-            从每个窗口中检索的最小值数量.
+            从每个窗口中检索的最小值数量. 默认为窗口大小.
 
         返回
         ----
@@ -699,6 +732,8 @@ class _rolls():
         count = self.window if count is None else count
         x = self._min_class(count)
         if self._is_series:
+            # _min has no iloc; this Series path raises AttributeError.
+            # _min 没有 iloc 属性, 该 Series 分支会抛出 AttributeError.
             x = x.iloc[:, 0]
         return x
 
@@ -717,8 +752,9 @@ class _rolls():
 
         Returns
         -------
-        pd.DataFrame
-            A DataFrame with the time-series ranks.
+        pd.DataFrame or pd.Series
+            Ranks as a DataFrame for DataFrame input, or a Series for Series
+            input.
         -----------------------------------------------------------------------
         计算滚动窗口内的时间序列排名.
 
@@ -729,8 +765,8 @@ class _rolls():
 
         返回
         ----
-        pd.DataFrame
-            包含时间序列排名的 DataFrame.
+        pd.DataFrame 或 pd.Series
+            DataFrame 输入返回排名 DataFrame; Series 输入返回排名 Series.
         -----------------------------------------------------------------------
         """
         x = self._rank_class(pct)

@@ -17,12 +17,11 @@ MODULE_DIR = __name__.split('.')[-2]
 class main():
     """
     ===========================================================================
-    Pandas DataFrame accessor for statistical operations, including
-    standardization, dummy variable creation, OLS regression, and
-    factor neutralization.
+    Pandas DataFrame accessor for statistical operations: standard, const,
+    OLS, neutral, expose and z.
     ---------------------------------------------------------------------------
-    用于统计操作的 Pandas DataFrame 访问器, 包括标准化, 虚拟变量创建, OLS 回归和
-    因子中性化.
+    用于统计操作的 Pandas DataFrame 访问器, 提供 standard, const, OLS, neutral,
+    expose 和 z.
     ---------------------------------------------------------------------------
     """
 
@@ -73,15 +72,26 @@ class main():
         dtype: Any = None,
         **key_factors: Union[pd.DataFrame, pd.Series, np.ndarray]
     ) -> Any:
-        """OLS/WLS with shared vectors and lazy rolling residuals.
+        """
+        =======================================================================
+        OLS/WLS with shared vectors and lazy rolling residuals. Defaults here are
+        l2=1e-7 and resid=True; core neutral() uses l2=0 and resid=False.
 
-        DataFrames align on both axes. Series align to the sample axis;
-        1-D arrays match that axis or are repeated within every window.
-        Nonpositive or nonfinite weights are excluded from fitting.
-        ---------------------------------------------------------------
-        按 neu_axis 回归。Series 按样本标签对齐；一维数组按样本位置或窗口
-        位置共享。非滚动残差直接返回 DataFrame。滚动残差用 .values 展开，
-        .std() 计算原版残差均方根，去均值标准差用 .centered_std()。
+        DataFrames align on both axes. Series align to the sample axis; 1-D arrays
+        match that axis or are repeated within every window. Nonpositive or
+        nonfinite weights are excluded from fitting. Nonrolling resid is a
+        DataFrame. Rolling resid is a lazy rolling_residual object; use .values to
+        materialize, .std() for the original residual RMS, and .centered_std() for
+        centered deviation.
+        -----------------------------------------------------------------------
+        使用共享向量和延迟滚动残差的 OLS/WLS. 此处默认 l2=1e-7, resid=True;
+        核心函数 neutral() 默认 l2=0, resid=False.
+
+        DataFrame 按双轴对齐. Series 按样本轴对齐; 一维数组匹配该轴, 或在每个窗口中
+        重复. 非正或非有限的权重不参与拟合. 非滚动 resid 为 DataFrame. 滚动 resid
+        为延迟计算的 rolling_residual 对象; 用 .values 展开, .std() 计算原版残差
+        均方根, .centered_std() 计算去均值标准差.
+        -----------------------------------------------------------------------
         """
         return neutral(self._obj, const, neu_axis, periods, w, l2, resid, dtype, **key_factors)
 
@@ -106,10 +116,9 @@ class main():
 class main():
     """
     ===========================================================================
-    Pandas Series accessor for statistical operations, including
-    standardization and dummy variable creation.
+    Pandas Series accessor for statistical operations: standard, const and z.
     ---------------------------------------------------------------------------
-    用于统计操作的 Pandas Series 访问器, 包括标准化和虚拟变量创建.
+    用于统计操作的 Pandas Series 访问器, 提供 standard, const 和 z.
     ---------------------------------------------------------------------------
     """
 

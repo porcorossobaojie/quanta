@@ -108,7 +108,7 @@ def _maxdown_numpy(vals: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray
     Parameters
     ----------
     vals : np.ndarray
-        Two-dimensional value array; NaNs are ignored.
+        Two-dimensional value array; NaNs and zeros are ignored.
 
     Returns
     -------
@@ -122,7 +122,7 @@ def _maxdown_numpy(vals: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray
     参数
     ----
     vals : np.ndarray
-        二维数值数组; 忽略 NaN.
+        二维数值数组; 忽略 NaN 和零值.
 
     返回
     ----
@@ -155,35 +155,55 @@ def maxdown(df_obj: pd.DataFrame, iscumprod: bool = True) -> pd.DataFrame:
     """
     ===========================================================================
     Calculates the maximum drawdown and related statistics for each column
-    in a DataFrame.
+    in a DataFrame. Equal minimum drawdowns keep the first trough and the
+    earliest matching peak.
 
     Parameters
     ----------
     df_obj : pd.DataFrame
-        The input data, typically cumulative returns or periodic returns.
+        Input whose columns are return series. Interpret values as cumulative
+        levels when iscumprod is True, otherwise as periodic returns.
     iscumprod : bool
-        If False, the input is treated as periodic returns and converted to
-        cumulative returns. Default is True.
+        If True, zero values are treated as missing. If False, periodic
+        returns are compounded into a wealth index, zero wealth values are
+        treated as missing, and original missing rows stay NA.
 
     Returns
     -------
     pd.DataFrame
-        A DataFrame containing start/end dates, values, and percentage
-        drawdown for each column.
+        DataFrame with rows start, start_value, end, end_value and pct for
+        each column. start and end are input index labels; pct is the
+        fractional return from peak to trough, e.g. -0.25 for a 25% decline.
+        Columns with no valid values receive NaN entries.
+
+    Notes
+    -----
+    Core maxdown() and Series.analysis.maxdown() default iscumprod to
+    True; DataFrame.analysis.maxdown() defaults to False.
     ---------------------------------------------------------------------------
     计算 DataFrame 中每一列的最大回撤及相关统计指标.
+    相同最小回撤保留首个谷值及对应峰值的最早出现位置.
 
     参数
     ----
     df_obj : pd.DataFrame
-        输入数据, 通常为累计收益率或周期性收益率.
+        输入数据的每一列为收益序列. iscumprod 为 True 时按累计净值解释,
+        否则按周期收益解释.
     iscumprod : bool
-        如果为 False, 则将输入视为周期性收益并转换为累计收益. 默认为 True.
+        为 True 时将零值视为缺失. 为 False 时先将周期收益复利为净值,
+        净值零值视为缺失, 并保留原始缺失行的 NA.
 
     返回
     ----
     pd.DataFrame
-        包含每一列的起始/结束日期, 数值以及最大回撤百分比的 DataFrame.
+        DataFrame 的行依次为 start, start_value, end, end_value 和 pct.
+        start 与 end 是输入索引标签; pct 为峰值到谷值的分数收益,
+        例如下跌 25% 时为 -0.25. 无有效值的列填入 NaN.
+
+    说明
+    ----
+    核心函数 maxdown() 与 Series.analysis.maxdown() 的 iscumprod
+    默认为 True; DataFrame.analysis.maxdown() 默认为 False.
     ---------------------------------------------------------------------------
     """
     if not iscumprod:
@@ -228,33 +248,53 @@ def sharpe(
     Parameters
     ----------
     df_obj : pd.DataFrame
-        The input data, typically periodic returns.
+        Input whose columns are return series. Interpret values as cumulative
+        levels when iscumprod is True, otherwise as periodic returns.
     iscumprod : bool
-        If True, the input is treated as cumulative returns and converted
-        to periodic returns. Default is True.
-    periods : int
-        The number of periods to annualize the Sharpe ratio. Default is 252.
+        If True, convert cumulative levels to periodic returns with
+        pct_change; if False, use the input as periodic returns.
+    periods : int, optional
+        Target annualization periods. The effective multiplier uses
+        min(len(x), periods). None disables annualization. Default is 252.
 
     Returns
     -------
     pd.Series
-        The annualized Sharpe ratio for each column.
+        Sharpe ratio per column: mean divided by sample standard deviation
+        (ddof=1), multiplied by sqrt(min(len(x), periods)). The result is
+        named sharpe_ratio(periods=<effective periods>). periods=None
+        skips annualization.
+
+    Notes
+    -----
+    Core sharpe() defaults iscumprod to True; Series.analysis.sharpe()
+    and DataFrame.analysis.sharpe() default it to False.
     ---------------------------------------------------------------------------
     计算 DataFrame 中每一列的夏普比率.
 
     参数
     ----
     df_obj : pd.DataFrame
-        输入数据, 通常为周期性收益率.
+        输入数据的每一列为收益序列. iscumprod 为 True 时按累计净值解释,
+        否则按周期收益解释.
     iscumprod : bool
-        如果为 True, 则将输入视为累计收益并转换为周期性收益. 默认为 True.
-    periods : int
-        用于年度化夏普比率的周期数. 默认为 252.
+        为 True 时用 pct_change 将累计净值转换为周期收益;
+        为 False 时直接按周期收益计算.
+    periods : int, optional
+        目标年化周期数. 有效乘数使用 min(len(x), periods);
+        None 表示不做年化. 默认为 252.
 
     返回
     ----
     pd.Series
-        每一列的年度化夏普比率.
+        每列的夏普比率: 均值除以样本标准差 (ddof=1), 再乘以
+        sqrt(min(len(x), periods)). 结果名为
+        sharpe_ratio(periods=<有效周期数>). periods=None 表示不年化.
+
+    说明
+    ----
+    核心函数 sharpe() 的 iscumprod 默认为 True;
+    Series.analysis.sharpe() 与 DataFrame.analysis.sharpe() 默认为 False.
     ---------------------------------------------------------------------------
     """
     x = df_obj if not iscumprod else df_obj.pct_change(fill_method=None)
@@ -271,37 +311,42 @@ def sharpe(
 def effective(df_obj: pd.DataFrame) -> pd.Series:
     """
     ===========================================================================
-    Calculates the 'effective' indicator, typically used for group returns
-    to evaluate factor linearity.
+    Calculates the 'effective' indicator from adjacent column differences
+    of group returns.
 
-    This indicator quantifies factor quality by summing the sign-preserved
-    squared differences of returns across ranked groups. Higher values
-    indicate stronger monotonic relationships across factor bins.
+    Columns must already be ordered from low to high factor group; the
+    function does not sort them. Each row is the sum of sign(diff) * diff**2
+    over adjacent columns. A positive score means increases dominate; a
+    negative score means decreases dominate. The first column has no
+    adjacent predecessor and does not contribute.
 
     Parameters
     ----------
     df_obj : pd.DataFrame
-        The input DataFrame containing group returns (columns are groups).
+        Group returns with columns already ordered from low to high factor
+        group.
 
     Returns
     -------
     pd.Series
-        The calculated effective scores for each period.
+        Effective score for each row, indexed like df_obj.
     ---------------------------------------------------------------------------
-    计算 'effective' 指标, 通常用于评估分组收益率的因子线性性.
+    由分组收益的相邻列差值计算 'effective' 指标.
 
-    该指标通过对排名分组之间的收益率差值进行符号保留的平方加权求和来量化因子质
-    量. 较高的数值表示因子分箱之间具有更强的单调关系.
+    列必须已按因子分组从低到高排序, 本函数不会重新排序.
+    每行结果为相邻列差值的 sign(diff) * diff**2 之和.
+    正分表示递增差异占主导, 负分表示递减差异占主导.
+    第一列没有相邻前项, 不参与求和.
 
     参数
     ----
     df_obj : pd.DataFrame
-        包含分组收益率的输入 DataFrame (列为各组别).
+        分组收益率 DataFrame, 各列须已按因子分组从低到高排序.
 
     返回
     ----
     pd.Series
-        每个周期计算得到的 effective 分数.
+        与 df_obj 索引一致, 每行一个 effective 分数.
     ---------------------------------------------------------------------------
     """
     x = df_obj.diff(axis=1)
