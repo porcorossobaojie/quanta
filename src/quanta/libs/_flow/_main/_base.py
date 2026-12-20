@@ -17,7 +17,7 @@ from quanta.libs.utils import calendar
 table_info = settings('data').public_keys.recommend_settings
 config = settings('flow')
 
-# Global dictionary to map portfolio types to their respective tables
+# Group table readers by asset type. | 按资产类型归集数据表读取对象.
 TABLE_DIC = {i: {} for i in table_info.portfolio_types}
 TABLES = meta_table.table_info()['table_name'].unique()
 
@@ -171,18 +171,20 @@ class main():
 
         Parameters
         ----------
-        *columns : str
-            Variable number of column names to fetch.
+        columns : Union[str, List[Any]]
+            A field name or a list of fields, possibly from several tables.
         end : Optional[pd.Timestamp]
             End date for time-based filtering. Default is None.
         quarter_adj : bool
-            Whether to apply financial quarter adjustment. Default is False.
+            Month whose quarter-end value is kept before differencing.
+            False disables adjustment.
         quarter_diff : bool
-            Indicator for quarter difference calculation. Default is False.
+            Quarter lag for differencing, e.g. 1 for adjacent quarters.
         shift : int
-            Number of periods to shift the data. Default is 0.
+            Maximum shifts for columns missing the last quarter. Default is 0.
         **kwargs : Any
-            Additional keyword arguments.
+            Additional keyword arguments passed to each table reader.
+
         Returns
         -------
         Union[pd.Series, pd.DataFrame]
@@ -193,15 +195,18 @@ class main():
         参数
         ----
         columns : Union[str, List[Any]]
-            要获取的列名.
+            单个字段名或字段列表, 可跨表取数.
         end : Optional[pd.Timestamp]
             基于时间的过滤的结束日期. 默认为 None.
         quarter_adj : bool
-            是否应用财务季度调整. 默认为 False.
+            差分时保留原值的季末月份, False 表示不调整.
         quarter_diff : bool
-            季度差计算指示器. 默认为 False.
+            差分间隔的季度数, 如 1 表示相邻季度.
         shift : int
-            数据位移周期. 默认为 0.
+            末季缺值的列最多向后移动的期数, 默认为 0.
+        **kwargs : Any
+            传给各数据表读取方法的附加参数.
+
         返回
         ----
         Union[pd.Series, pd.DataFrame]

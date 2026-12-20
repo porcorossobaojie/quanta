@@ -332,7 +332,8 @@ class main(db, type('public_keys', (), config.recommend_settings.key)):
     ) -> Union[pd.Series, pd.DataFrame]:
         """
         =======================================================================
-        Primary interface to fetch and process data from the table.
+        Read a table by trading date or reporting period. For a daily
+        history of disclosures as known at the time, use finance().
 
         Parameters
         ----------
@@ -341,11 +342,12 @@ class main(db, type('public_keys', (), config.recommend_settings.key)):
         end : Optional[pd.Timestamp]
             End date for time-based filtering. Default is None.
         quarter_adj : bool
-            Whether to apply financial quarter adjustment. Default is False.
+            Month whose quarter-end value is kept before differencing.
+            False disables adjustment.
         quarter_diff : bool
-            Indicator for quarter difference calculation. Default is False.
+            Quarter lag for differencing, e.g. 1 for adjacent quarters.
         shift : int
-            Number of periods to shift the data. Default is 0.
+            Maximum shifts for columns missing the last quarter. Default is 0.
         **kwargs : Any
             Additional keyword arguments.
 
@@ -354,7 +356,7 @@ class main(db, type('public_keys', (), config.recommend_settings.key)):
         Union[pd.Series, pd.DataFrame]
             The processed and aligned data.
         -----------------------------------------------------------------------
-        从表中获取并处理数据的主要接口.
+        按交易日或报告期读取单表数据. 如需逐日还原当时可见的公告, 使用 finance().
 
         参数
         ----
@@ -363,11 +365,11 @@ class main(db, type('public_keys', (), config.recommend_settings.key)):
         end : Optional[pd.Timestamp]
             基于时间的过滤的结束日期. 默认为 None.
         quarter_adj : bool
-            是否应用财务季度调整. 默认为 False.
+            差分时保留原值的季末月份, False 表示不调整.
         quarter_diff : bool
-            季度差计算指示器. 默认为 False.
+            差分间隔的季度数, 如 1 表示相邻季度.
         shift : int
-            数据位移周期. 默认为 0.
+            末季缺值的列最多向后移动的期数, 默认为 0.
         **kwargs : Any
             附加关键字参数.
 
@@ -382,6 +384,7 @@ class main(db, type('public_keys', (), config.recommend_settings.key)):
             df = df[df.index.get_level_values(self.filter_key) <= end]
 
         if self.ann_dt in df.index.names:
+            # Keep report periods, not announcement dates. | 保留报告期, 移除公告日.
             df.index = df.index.droplevel(self.ann_dt)
             try:
                 df = df.unstack()

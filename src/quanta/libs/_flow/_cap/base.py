@@ -547,15 +547,43 @@ class Series(pd.Series):
         return self._unit
 
     def current(self, reindex: bool = True) -> pd.Series:
-        """Retrieves current market prices | 检索当前市场价格
+        """
+        =======================================================================
+        Retrieve prices for the current state and adjustment setting.
+
+        Parameters
+        ----------
+        reindex : bool
+            Align prices to the portfolio and validate them. Default is True.
+
+        Returns
+        -------
+        pd.Series
+            Portfolio prices, or the full price series if reindex is False.
 
         Raises
         ------
         ValueError
-            If any code of the portfolio is missing from the price data or has
-            a missing/non-positive price on the trade date.
-        -------------------------------------------------------------------
-        如果组合中有代码在行情里不存在, 或当日价格缺失/非正则直接报错.
+            With reindex=True, a code is absent or its price is missing
+            or non-positive.
+        -----------------------------------------------------------------------
+        按当前持仓状态和复权设置读取价格.
+
+        参数
+        ----
+        reindex : bool
+            是否对齐组合代码并校验价格, 默认为 True.
+
+        返回
+        ----
+        pd.Series
+            组合对应的价格. reindex 为 False 时返回完整价格序列.
+
+        异常
+        ----
+        ValueError
+            reindex=True 时, 组合代码不存在, 价格缺失或价格非正.
+        -----------------------------------------------------------------------
         """
         key = self._price_mapping.get(self._state) + ('_adj' if self.is_adj else '')
         x = self.__get_values__(self.portfolio_type, key, self.name)

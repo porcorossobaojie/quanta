@@ -260,7 +260,7 @@ class Unit:
         settle = self.roll()
         self.set_target(new_target)
         signal = self.target - settle
-        # 继续传递 trade_cost, 否则后续单元回落默认 True, chain(trade_cost=False) 失效
+        # Pass the cost setting to the next unit. | 后续交易单元沿用当前费用开关.
         x = Unit(signal=signal, settle=settle, target=None, trade_cost=self._trade_cost)
         return x
 
@@ -530,7 +530,7 @@ class Chain:
     @property
     @lru_cache(maxsize=1)
     def settle(self) -> pd.Series:
-        """Returns the settled equity curve | 返回结算后的权益曲线"""
+        """Align next settlement equity to the current row | 将下一期结算权益对齐至当前行"""
         if not hasattr(self, '_internal_data'):
             self.__call__()
         x = pd.Series({i:j.settle.total_assets() for i,j in self._internal_data.items()}).shift(-1)

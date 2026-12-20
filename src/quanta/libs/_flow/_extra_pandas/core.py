@@ -146,14 +146,14 @@ def enstatus(
     portfolio_type : str
         The type of portfolio. Default is 'astock'.
     periods : Optional[int]
-        The rolling window size for status check. Default is 126.
+        None checks only the current row. Otherwise use this window length.
     min_periods : Optional[int]
-        Minimum periods required in the window. Default is periods // 2.
+        The tradable count must exceed this value. Default is periods // 2.
 
     Returns
     -------
     pd.DataFrame
-        Boolean DataFrame where True indicates tradable status.
+        Boolean mask. DataFrame.f.tradestatus() applies it to the input.
     ---------------------------------------------------------------------------
     检查资产是否处于可交易状态 (例如未停牌).
 
@@ -162,14 +162,14 @@ def enstatus(
     portfolio_type : str
         投资组合类型. 默认为 'astock'.
     periods : Optional[int]
-        状态检查的滚动窗口大小. 默认为 126.
+        默认 None 仅检查当日状态, 指定后同时检查窗口内的可交易天数.
     min_periods : Optional[int]
-        窗口中所需的最小周期数. 默认为 periods // 2.
+        可交易天数须严格大于此值. 默认为 periods // 2.
 
     返回
     ----
     pd.DataFrame
-        布尔值 DataFrame, True 表示可交易状态.
+        可交易掩码. DataFrame.f.tradestatus() 返回应用掩码后的原表数据.
     ---------------------------------------------------------------------------
     """
     ins = __instance__.get(portfolio_type)(config.status.tradestatus)
@@ -190,8 +190,7 @@ def filtered(
 ) -> pd.DataFrame:
     """
     ===========================================================================
-    Applies comprehensive filtering including listing duration, ST status,
-    and tradability.
+    Filter by listing age. Only A-shares also use ST and trading status.
 
     Parameters
     ----------
@@ -203,17 +202,18 @@ def filtered(
         Whether to filter by tradable status. Default is True.
     portfolio_type : str
         The type of portfolio. Default is 'astock'.
-    periods : int
-        The rolling window size for status check. Default is 126.
-    min_periods : int
-        Minimum periods required in the window. Default is periods // 2.
+    periods : int, optional
+        Default is 126 here. DataFrame.f.filtered() passes None by default
+        to check only the current trading status.
+    min_periods : int, optional
+        Tradable days must exceed this threshold. Default is periods // 2.
 
     Returns
     -------
     pd.DataFrame
-        Boolean mask of assets meeting all criteria.
+        Combined mask. DataFrame.f.filtered() returns the masked data.
     ---------------------------------------------------------------------------
-    应用综合过滤, 包括上市时长, ST 状态和可交易性.
+    按上市时长过滤, 仅 A 股额外检查 ST 标记和交易状态.
 
     参数
     ----
@@ -225,15 +225,16 @@ def filtered(
         是否按交易状态过滤. 默认为 True.
     portfolio_type : str
         投资组合类型. 默认为 'astock'.
-    periods : int
-        状态检查的滚动窗口大小. 默认为 126.
-    min_periods : int
-        窗口中所需的最小周期数. 默认为 periods // 2.
+    periods : int, optional
+        底层默认窗口为 126. DataFrame.f.filtered() 默认传入 None,
+        交易状态仅检查当日.
+    min_periods : int, optional
+        窗口内可交易天数须严格大于此值. 默认为 periods // 2.
 
     返回
     ----
     pd.DataFrame
-        满足所有条件的资产布尔掩码.
+        满足所有条件的布尔掩码. DataFrame.f.filtered() 返回过滤后的数据.
     ---------------------------------------------------------------------------
     """
     dic = {'listing': listing(listing_limit, portfolio_type)}
@@ -585,8 +586,8 @@ def merge(
 ) -> pd.DataFrame:
     """
     ===========================================================================
-    Merges multiple factors into a composite factor using weighted averages
-    derived from rolling returns.
+    Regress returns on each lagged factor. Transform the coefficients and
+    smooth them over five rows before averaging the scaled factors.
 
     Parameters
     ----------
@@ -594,17 +595,22 @@ def merge(
         The factors to be merged.
     standard : bool
         Whether to standardize factors before merging. Default is True.
+    zero_adj : bool
+        Clip negative smoothed coefficients to zero. Default is True.
     portfolio_type : Optional[str]
         The type of portfolio.
+    detail : bool
+        Return the coefficients instead of the composite. Default is False.
     **kwargs : Any
-        Additional keyword arguments.
+        Arguments passed to parameter_standard().
 
     Returns
     -------
-    pd.DataFrame
-        The composite factor.
+    pd.DataFrame or dict
+        Composite factor, or coefficients keyed by input position.
     ---------------------------------------------------------------------------
-    使用从滚动收益率推导出的加权平均值将多个因子合并为综合因子.
+    将收益率分别对滞后一期的因子回归. 系数变换后取五期均值,
+    用所得系数缩放各因子, 再取算术平均.
 
     参数
     ----
@@ -612,15 +618,19 @@ def merge(
         要合并的因子.
     standard : bool
         合并前是否对因子进行标准化. 默认为 True.
+    zero_adj : bool
+        是否将平滑后的负系数置零, 默认为 True.
     portfolio_type : Optional[str]
         投资组合类型.
+    detail : bool
+        是否仅返回系数, 默认为 False.
     **kwargs : Any
-        附加关键字参数.
+        传给 parameter_standard() 的参数.
 
     返回
     ----
-    pd.DataFrame
-        综合因子.
+    pd.DataFrame 或 dict
+        综合因子, 或以因子输入位置为键的系数字典.
     ---------------------------------------------------------------------------
     """
     if portfolio_type is None:
@@ -810,17 +820,62 @@ def trend(
     *, method: str = 'corr', normalize: Optional[str] = None,
     min_periods: Optional[int] = None, l2: float = 0.0, dtype=None
 ) -> pd.DataFrame:
-    """Rolling time correlation (default), or the slope against positions 0..periods-1.
+    """
+    ===========================================================================
+    Compute a rolling time correlation or trend slope. normalize, l2 and
+    dtype apply only to slopes.
 
-    corr: preserve the original rolling correlation and periods // 4 minimum.
-    slope: fit an intercept, with optional 'mean' or 'abs_mean' normalization.
-    A two-level PIT index must contain one ordered window per date. For a flat
-    index, start after a full window. Missing observations retain their positions.
+    Parameters
+    ----------
+    df_obj : pd.DataFrame
+        Time series by column. Slopes also accept financial windows
+        indexed by date and report position.
+    periods : int
+        Window size, including missing positions.
+    method : str
+        'corr' computes time correlation. 'slope' fits an intercept and
+        slope against positions 0 to periods - 1.
+    normalize : str, optional
+        Divide by 'mean' or 'abs_mean'. A zero divisor gives NaN.
+    min_periods : int, optional
+        Defaults to periods // 4 for correlation and 2 for slope.
+    l2 : float
+        Ridge penalty on both intercept and slope.
+    dtype : dtype, optional
+        Precision after normalization and for output. Default is float64.
+
+    Returns
+    -------
+    pd.DataFrame
+        Correlation or slope by column. For slopes, ordinary series start
+        with the first full window. Financial windows are fitted per date.
     ---------------------------------------------------------------------------
-    默认返回时间相关系数。method='slope' 返回带截距的趋势斜率，默认至少两条
-    有效观测。普通索引按行滚动，财报双层索引按交易日独立拟合，缺季不压缩。
-    normalize 可选 'mean' 或 'abs_mean'；分母为零返回 NaN。l2 同时惩罚截距和斜率。
-    dtype 控制斜率模式的归一化后精度和输出精度，默认 float64。
+    计算滚动时间相关系数或趋势斜率. normalize, l2 和 dtype 仅用于斜率模式.
+
+    参数
+    ----
+    df_obj : pd.DataFrame
+        每列一个时间序列. 斜率模式也接受以日期和报告期位置为索引的财报窗口.
+    periods : int
+        窗口长度, 缺失值也占位置.
+    method : str
+        'corr' 计算时间相关系数. 'slope' 对窗口位置 0 至 periods - 1
+        拟合带截距的斜率.
+    normalize : str, optional
+        可按均值 'mean' 或均值绝对值 'abs_mean' 归一化. 分母为零时返回 NaN.
+    min_periods : int, optional
+        相关系数默认取 periods // 4, 斜率默认取 2.
+    l2 : float
+        同时作用于截距和斜率的岭惩罚系数.
+    dtype : dtype, optional
+        归一化后的计算和输出精度, 默认为 float64.
+
+    返回
+    ----
+    pd.DataFrame
+        各列的时间相关系数或斜率. 普通序列从首个完整窗口开始计算斜率,
+        财报窗口按日期独立拟合.
+    ---------------------------------------------------------------------------
     """
     if not isinstance(periods, (int, np.integer)) or periods < 1:
         raise ValueError('periods must be a positive integer')
@@ -832,7 +887,7 @@ def trend(
     if normalize is not None or l2 != 0 or dtype is not None:
         raise ValueError('normalize, l2 and dtype are only supported for slope')
     minimum = periods // 4 if min_periods is None else min_periods
-    # Share one time vector across columns, without allocating a repeated panel.
+    # Broadcast one clock across columns. | 所有列共用同一时间向量.
     clock = np.broadcast_to(np.arange(len(df_obj))[:, None], df_obj.shape)
     x = pd.DataFrame(clock, index=df_obj.index, columns=df_obj.columns, copy=False)
     return df_obj.rolling(periods, min_periods=minimum).corr(x)
@@ -1093,7 +1148,7 @@ class test:
         df: pd.DataFrame,
         shift: int = 1
     ) -> None:
-        """Initializes the backtest instance | 初始化回测实例"""
+        """Shift and normalize positive targets | 将目标权重移期, 仅保留正值并逐行归一化"""
         df = df.astype('float').shift(shift)
         df = df[df > 0].dropna(how='all', axis=1).dropna(how='all', axis=0)
         df = df.div(df.sum(axis=1), axis=0)
@@ -1126,14 +1181,16 @@ class test:
     def entrade(self) -> pd.DataFrame:
         """
         =======================================================================
-        Calculates tradable positions considering price limit restrictions.
+        Keep the previous actual weight for blocked buys or sales. Only
+        spare cash is redistributed. Blocked sales can leave cash negative.
 
         Returns
         -------
         pd.DataFrame
             The actual tradable position weights.
         -----------------------------------------------------------------------
-        考虑价格限制约束计算可交易持仓.
+        涨停无法增持或跌停无法减持时沿用上期实际权重. 仅分配闲置现金,
+        跌停未能卖出时允许现金为负.
 
         返回
         ----
@@ -1153,6 +1210,7 @@ class test:
         for i, row in enumerate(weights):
             locked = (high[i] & (row > prev)) | (low[i] & (row < prev))
             row[locked] = prev[locked]
+            # Redistribute only surplus cash and recheck upper limits.
             # 跌停卖不出时允许负现金, 不按比例缩减已有持仓和其他目标.
             # 只分配闲置资金; 放大后若再次触及涨停买入上限, 锁定后重算.
             if rebalance and row.sum() < 1 - 1e-13:
@@ -1171,7 +1229,7 @@ class test:
     @property
     @lru_cache(maxsize=1)
     def trade_difference(self) -> pd.DataFrame:
-        """Returns the difference between target and actual trades | 返回目标与实际交易之间的差异"""
+        """Target weights minus actual weights | 目标权重减实际权重, 仅保留非零差额"""
         x = self._internal_data - self.entrade
         x = x[x != 0].dropna(how='all', axis=1).dropna(how='all', axis=0)
         return x
@@ -1242,7 +1300,7 @@ class test:
         entrade = self.entrade if rebalance else self._entrade(rebalance=False)
         difference = self._internal_data - entrade
         difference = difference[difference != 0].dropna(how='all', axis=1).dropna(how='all', axis=0)
-        # 清仓日权重为 0, 卖出部分自前收至 VWAP 的收益须按前一日权重重加一项
+        # Weight full exits by the previous holding. | 清仓日按上期权重计入前收到成交均价的收益.
         prev = entrade.shift(1).fillna(0.0)
         exited = (entrade <= 0) & (prev > 0)
         real_matrix = self.real_returns(entrade)

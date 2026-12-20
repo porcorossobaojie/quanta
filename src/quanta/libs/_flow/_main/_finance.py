@@ -1,4 +1,4 @@
-"""Point-in-time financial statements | 按公告事件重建当时可见的财报窗口。"""
+"""Point-in-time financial statements | 按公告事件重建当时可见的财报窗口"""
 from typing import NamedTuple, Optional
 
 import numpy as np
@@ -155,7 +155,7 @@ def _build_report_state(stocks, quarters, values, ends, width, first_quarter, di
     legacy = first_quarter != 0 and policy == 'legacy'
     cumulative = policy == 'cumulative'
     seen = np.zeros(len(state), dtype=np.bool_)
-    # Levels need no second buffer. | 存量直接读取原始状态，流量缓存已差分值。
+    # Levels reuse raw values. | 存量直接读取原始状态, 流量缓存差分值.
     adjusted = np.empty_like(state) if first_quarter else state
     begin = 0
     newest = -1
@@ -175,7 +175,7 @@ def _build_report_state(stocks, quarters, values, ends, width, first_quarter, di
         latest[batch] = newest + base
         size = min(width, newest + 1)
         if legacy:
-            # Late rows can change the row order. | 迟报会改变行距，旧口径仍重算整个窗口。
+            # Late reports can reorder rows. | 迟报可能改变行距, 旧口径重算整个窗口.
             for event in range(begin, end):
                 seen[quarters[event] - base] = True
             for lag in range(size):
@@ -183,7 +183,7 @@ def _build_report_state(stocks, quarters, values, ends, width, first_quarter, di
                 quarter = (base + pos) % 4 + 1
                 adjusted[pos] = _legacy_value(state, seen, pos, quarter, diff)
         elif first_quarter:
-            # Only q and q + diff use the changed raw amount. | 修订只影响本期与引用它的后一期。
+            # Recompute q and q + diff. | 仅重算修订季度及以它为基期的季度.
             for event in range(begin, end):
                 pos = quarters[event] - base
                 adjusted[pos] = _period_value(state, pos, base, first_quarter, diff, cumulative)
@@ -277,7 +277,7 @@ class _finance_source:
         ddof : int
             计算标准差时扣除的自由度.
         fit : tuple
-            归一化方式、岭惩罚与单精度标记.
+            归一化方式, 岭惩罚与单精度标记.
 
         返回
         ----
