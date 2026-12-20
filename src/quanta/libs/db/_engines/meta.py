@@ -69,7 +69,7 @@ class main:
 
     @classmethod
     def __get_all_parents_dict__(cls) -> List[Type[Any]]:
-        """Internal protocol method for MRO analysis | 内部协议方法: MRO 分析"""
+        """Lists MRO classes from base to derived, excluding object | 从基类到派生类列出 MRO 类, 不含 object"""
         return [
             parent for parent in cls.mro()
             if (parent is not object and hasattr(cls, 'mro'))
@@ -79,6 +79,7 @@ class main:
         """
         =======================================================================
         Merges class attributes, parent attributes, and provided arguments.
+        Later sources override earlier keys; properties resolve on this instance.
 
         Parameters
         ----------
@@ -90,7 +91,8 @@ class main:
         Dict[str, Any]
             The final merged parameter dictionary.
         -----------------------------------------------------------------------
-        合并类属性, 父类属性以及提供的参数.
+        合并类属性, 父类属性以及提供的参数. 后出现的来源覆盖先前的同名项.
+        属性描述符从当前实例取值.
 
         参数
         ----
@@ -162,29 +164,30 @@ class main:
     def __read_parquet__(cls, path, file_name=None):
         """
         =======================================================================
-        Reads a parquet file into a DataFrame via DuckDB.
+        Reads a parquet file with pandas.read_parquet.
 
         Parameters
         ----------
         path : str
-            The directory or file path of the parquet data.
+            The parquet file or directory path.
         file_name : str, optional
-            The parquet file name; when provided, path is treated as a
-            directory. Default is None.
+            File name under path. A .parquet suffix is added if missing.
+            If omitted, path is passed directly to pandas. Default is None.
 
         Returns
         -------
         pd.DataFrame
             The DataFrame loaded from the parquet file.
         -----------------------------------------------------------------------
-        通过 DuckDB 将 parquet 文件读取为 DataFrame.
+        使用 pandas.read_parquet 读取 parquet 文件.
 
         参数
         ----
         path : str
-            parquet 数据的目录或文件路径.
+            parquet 文件或目录路径.
         file_name : str, optional
-            parquet 文件名; 提供时 path 被视为目录. 默认 None.
+            path 下的文件名, 缺少 .parquet 后缀时自动补全.
+            省略时直接将 path 传给 pandas. 默认 None.
 
         返回
         ----
@@ -210,7 +213,8 @@ class main:
     ) -> None:
         """
         =======================================================================
-        Writes a DataFrame to a parquet file under the given path.
+        Writes a DataFrame with pandas.to_parquet. Creates the destination
+        directory if needed and adds a missing .parquet suffix to file_name.
 
         Parameters
         ----------
@@ -222,8 +226,14 @@ class main:
             The parquet file name; defaults to 'data_0' when None.
         log : bool
             Whether to print a write summary. Default is True.
+
+        Returns
+        -------
+        None
+            Always None.
         -----------------------------------------------------------------------
-        将 DataFrame 写入指定路径下的 parquet 文件.
+        使用 pandas.to_parquet 写入 DataFrame. 缺少输出目录时自动创建,
+        并在 file_name 缺少 .parquet 后缀时补全.
 
         参数
         ----
@@ -235,6 +245,11 @@ class main:
             parquet 文件名; 为 None 时默认 'data_0'.
         log : bool
             是否打印写入摘要. 默认 True.
+
+        返回
+        ----
+        None
+            始终返回 None.
         -----------------------------------------------------------------------
         """
         file_name = 'data_0' if file_name is None else file_name

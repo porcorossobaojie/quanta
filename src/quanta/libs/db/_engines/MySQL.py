@@ -38,7 +38,7 @@ class main(meta, type('', (), config.recommend_settings)):
 
     @classmethod
     def __engine__(cls, **kwargs: Any) -> Any:
-        """Creates a SQLAlchemy engine | 创建 SQLAlchemy 引擎"""
+        """Creates a SQLAlchemy engine from class settings; kwargs are ignored | 按类设置创建 SQLAlchemy 引擎, 不应用 kwargs"""
         connection_string = cls.__URL__()
         engine = create_engine(connection_string)
         return engine
@@ -52,7 +52,8 @@ class main(meta, type('', (), config.recommend_settings)):
     def __command__(cls, command: str, **kwargs: Any) -> Any:
         """
         =======================================================================
-        Executes a raw SQL command using pymysql.
+        Executes a raw SQL command using pymysql, commits, and returns
+        all fetched rows.
 
         Parameters
         ----------
@@ -66,7 +67,7 @@ class main(meta, type('', (), config.recommend_settings)):
         Any
             The result of fetchall().
         -----------------------------------------------------------------------
-        使用 pymysql 执行原始 SQL 命令.
+        使用 pymysql 执行原始 SQL 命令, 提交事务并返回全部查询行.
 
         参数
         ----
@@ -187,12 +188,13 @@ class main(meta, type('', (), config.recommend_settings)):
     ) -> pd.DataFrame:
         """
         =======================================================================
-        Reads data from the MySQL database with optional chunking.
+        Reads data from MySQL. With chunksize, runs successive LIMIT/OFFSET
+        queries and concatenates the results. No ORDER BY is added.
 
         Parameters
         ----------
         chunksize : int, optional
-            Number of rows to read per chunk, by default None.
+            Rows per LIMIT query; None reads once. Default is None.
         log : bool, optional
             Whether to print SQL command, by default False.
         show_time : bool, optional
@@ -205,12 +207,13 @@ class main(meta, type('', (), config.recommend_settings)):
         pd.DataFrame
             The read data as a pandas DataFrame.
         -----------------------------------------------------------------------
-        从 MySQL 数据库读取数据, 可选分块读取.
+        从 MySQL 读取数据. 指定 chunksize 时连续执行 LIMIT/OFFSET 查询并
+        拼接结果. 查询不会额外添加 ORDER BY.
 
         参数
         ----
         chunksize : int, optional
-            每块读取的行数, 默认为 None.
+            每次 LIMIT 查询的行数; None 表示一次读取. 默认为 None.
         log : bool, optional
             是否打印 SQL 命令, 默认为 False.
         show_time : bool, optional
@@ -279,7 +282,7 @@ class main(meta, type('', (), config.recommend_settings)):
         detail: bool = False,
         **kwargs: Any
     ) -> Union[bool, pd.DataFrame]:
-        """Checks if a table exists in MySQL | 检查 MySQL 中是否存在指定表"""
+        """Checks metadata case-insensitively; schema=None searches all schemas. detail=True returns rows | 不区分大小写检查元数据; schema 为 None 时匹配所有模式. detail=True 返回匹配行"""
         df = self.__schema_info__()
         if schema is not None:
             df = df[df['TABLE_SCHEMA'].lower() == schema.lower()]
@@ -297,31 +300,37 @@ class main(meta, type('', (), config.recommend_settings)):
     ) -> None:
         """
         =======================================================================
-        Creates a table in MySQL with optional indexing and partitioning.
+        Creates a table if absent with indexes, an auto-increment key and
+        optional RANGE COLUMNS partitions.
 
         Parameters
         ----------
         primary_key : str, optional
-            Column name for the primary key, by default None.
+            Column name for an INT AUTO_INCREMENT key. With partitioning,
+            uses UNIQUE(primary_key, partition_key) instead. Default is None.
         keys : Union[str, List[str]], optional
-            Columns to index, by default None.
+            One indexed column, a list of columns, or a list of column
+            tuples. Default is None.
         partition : Dict[str, List[Any]], optional
-            Partition rules, by default None.
+            RANGE COLUMNS rule. Only the first key and its boundary list
+            are used; MAXVALUE is appended. Default is None.
         log : bool, optional
             Whether to print SQL command, by default False.
         **kwargs : Any
             Additional schema and table parameters.
         -----------------------------------------------------------------------
-        在 MySQL 中创建表, 可选索引和分区设置.
+        表不存在时建表, 可配置索引, 自增键和 RANGE COLUMNS 分区.
 
         参数
         ----
         primary_key : str, optional
-            主键列名, 默认为 None.
+            INT AUTO_INCREMENT 列名. 分区时改用
+            UNIQUE(primary_key, partition_key), 不设置主键. 默认为 None.
         keys : Union[str, List[str]], optional
-            要建立索引的列, 默认为 None.
+            一个索引列, 列名列表或列元组列表. 默认为 None.
         partition : Dict[str, List[Any]], optional
-            分区规则, 默认为 None.
+            RANGE COLUMNS 规则. 仅使用第一个键及其边界列表,
+            自动追加 MAXVALUE. 默认为 None.
         log : bool, optional
             是否打印 SQL 命令, 默认为 False.
         **kwargs : Any
@@ -337,6 +346,7 @@ class main(meta, type('', (), config.recommend_settings)):
             if partition is None:
                 primary_command = f'`{primary_key}` INT NOT NULL AUTO_INCREMENT PRIMARY KEY, '
             else:
+                # Partitioned tables use a composite unique key. | 分区表使用组合唯一键.
                 partition_key = list(partition.keys())[0]
                 primary_command = f'`{primary_key}` INT NOT NULL AUTO_INCREMENT, UNIQUE KEY (`{primary_key}`, `{partition_key}`), '
             sql_command += primary_command
@@ -354,6 +364,7 @@ class main(meta, type('', (), config.recommend_settings)):
         sql_command += char_col_command
 
         if partition:
+            # Only the first key and boundary list are used. | 仅使用第一个分区键及其边界列表.
             part_key = list(partition.keys())[0]
             key_part = f'\n PARTITION BY RANGE COLUMNS(`{part_key}`)(\n'
 
@@ -364,6 +375,7 @@ class main(meta, type('', (), config.recommend_settings)):
                     partition_values_str.append(f'"{val}"')
                 else:
                     partition_values_str.append(str(val))
+            # Cover later values with MAXVALUE. | 用 MAXVALUE 覆盖后续取值.
             partition_values_str.append('MAXVALUE')
 
             partition_parts = [f'PARTITION p{i} VALUES LESS THAN ({j})' for i, j in enumerate(partition_values_str)]
@@ -392,7 +404,8 @@ class main(meta, type('', (), config.recommend_settings)):
     ) -> None:
         """
         =======================================================================
-        Writes a pandas DataFrame to the MySQL database.
+        Writes a pandas DataFrame through DataFrame.to_sql in 320000-row
+        chunks. This path does not use __create_table__ or the custom type map.
 
         Parameters
         ----------
@@ -405,13 +418,15 @@ class main(meta, type('', (), config.recommend_settings)):
         log : bool, optional
             Whether to print status, by default False.
         **kwargs : Any
-            Additional parameters.
+            Settings merged with the instance; 'table' names the destination.
+            Other options are not forwarded to to_sql().
 
         Returns
         -------
         None
         -----------------------------------------------------------------------
-        将 pandas DataFrame 写入 MySQL 数据库.
+        通过 DataFrame.to_sql 按每批 320000 行写入 MySQL.
+        此路径不调用 __create_table__ 或自定义类型映射.
 
         参数
         ----
@@ -424,7 +439,8 @@ class main(meta, type('', (), config.recommend_settings)):
         log : bool, optional
             是否打印状态, 默认为 False.
         **kwargs : Any
-            额外参数.
+            与实例合并的设置, 其中 'table' 指定目标表.
+            其他选项不会传给 to_sql().
 
         返回
         ----

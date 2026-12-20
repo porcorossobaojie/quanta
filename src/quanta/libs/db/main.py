@@ -19,15 +19,11 @@ __all__ = ['main']
 class main(meta):
     """
     ===========================================================================
-    Main class for database operations, acting as a facade for different
-    database types.
-
-    This class dynamically dispatches calls to the appropriate database
-    implementation (MySQL or DuckDB) based on the configured settings.
+    Selects DuckDB or MySQL as the base class when the module is imported.
+    Calls then use that engine's read, write and table management methods.
     ---------------------------------------------------------------------------
-    数据库操作的主类, 作为不同数据库类型的门面.
-
-    此类根据配置的设置动态地将调用分派给相应的数据库实现 (MySQL 或 DuckDB).
+    在模块导入时选择 DuckDB 或 MySQL 作为基类.
+    后续调用使用该引擎的读取, 写入和表管理方法.
     ---------------------------------------------------------------------------
     """
     engine_type = config.recommend_settings

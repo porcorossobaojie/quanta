@@ -76,7 +76,7 @@ class main(meta, type('', (), config.recommend_settings)):
 
     @classmethod
     def __env_init__(cls) -> None:
-        """Initializes database schema | 初始化数据库模式"""
+        """Creates the schema if absent and the Parquet directory | 创建缺失的模式及 Parquet 目录"""
         cls.__command__(f'CREATE SCHEMA IF NOT EXISTS {cls.schema}', read_only=False)
         (Path(cls.path) / cls.parquet).mkdir(parents=True, exist_ok=True)
 
@@ -185,7 +185,8 @@ class main(meta, type('', (), config.recommend_settings)):
     ) -> pd.DataFrame:
         """
         =======================================================================
-        Reads data from the DuckDB database based on instance attributes.
+        Reads selected columns from schema.table. Appends a WHERE clause
+        when the where parameter is provided.
 
         Parameters
         ----------
@@ -194,14 +195,15 @@ class main(meta, type('', (), config.recommend_settings)):
         show_time : bool, optional
             Whether to show execution time, by default False.
         **kwargs : Any
-            Additional query parameters.
+            Query and connection overrides, such as columns, where, schema,
+            table, path and database.
 
         Returns
         -------
         pd.DataFrame
             The resulting dataset as a pandas DataFrame.
         -----------------------------------------------------------------------
-        根据实例属性从 DuckDB 数据库读取数据.
+        从 schema.table 读取指定列. 提供 where 参数时追加 WHERE 条件.
 
         参数
         ----
@@ -210,7 +212,8 @@ class main(meta, type('', (), config.recommend_settings)):
         show_time : bool, optional
             是否显示执行时间, 默认为 False.
         **kwargs : Any
-            额外的查询参数.
+            查询及连接覆盖参数, 如 columns, where, schema, table, path 和
+            database.
 
         返回
         ----
@@ -253,7 +256,7 @@ class main(meta, type('', (), config.recommend_settings)):
         detail: bool = False,
         **kwargs: Any
     ) -> Union[bool, pd.DataFrame]:
-        """Checks if a table exists in the schema | 检查模式中是否存在指定表"""
+        """Checks table metadata; schema=None searches all schemas. detail=True returns rows | 检查表元数据; schema 为 None 时匹配所有模式. detail=True 返回匹配行"""
         df = self.__schema_info__()
         if schema is not None:
             df = df[df['table_schema'] == schema]
@@ -265,7 +268,7 @@ class main(meta, type('', (), config.recommend_settings)):
             return (True if len(df) else False)
 
     def __create_table__(self, log: bool = False, **kwargs: Any) -> None:
-        """Creates a table in DuckDB with optional column comments | 在 DuckDB 中创建表"""
+        """Creates a table if absent and applies comments from a dict schema | 表不存在时建表, 并应用字典列定义中的注释"""
         args = inspect.getargvalues(inspect.currentframe())
         args = {i: args.locals[i] for i in args.args if i != 'self'}
         parameters = self.__parameters__(args, kwargs)
@@ -314,39 +317,46 @@ class main(meta, type('', (), config.recommend_settings)):
     ) -> None:
         """
         =======================================================================
-        Writes a pandas DataFrame to the DuckDB database.
+        Writes a pandas DataFrame to the DuckDB database. New tables use the
+        schema columns and are filled by column name. If that creation path
+        fails, falls back to CREATE OR REPLACE TABLE using the DataFrame schema.
 
         Parameters
         ----------
         df_obj : pd.DataFrame
             The DataFrame to be written.
         if_exists : Literal['fail', 'replace', 'append'], optional
-            Action to take if table exists, by default 'append'.
+            Action to take if table exists. 'replace' drops and recreates
+            the table, 'append' adds rows, and 'fail' raises an error.
+            Default is 'append'.
         index : bool, optional
             Whether to write the DataFrame index, by default False.
         log : bool, optional
             Whether to print the write status, by default False.
         **kwargs : Any
-            Additional parameters for schema and table selection.
+            Database, schema, table and column settings.
 
         Returns
         -------
         None
         -----------------------------------------------------------------------
-        将 pandas DataFrame 写入 DuckDB 数据库.
+        将 pandas DataFrame 写入 DuckDB 数据库. 新表按 schema 列定义创建,
+        并按列名填充. 该建表路径失败时回退为按 DataFrame 结构执行
+        CREATE OR REPLACE TABLE.
 
         参数
         ----
         df_obj : pd.DataFrame
             要写入的 DataFrame.
         if_exists : Literal['fail', 'replace', 'append'], optional
-            如果表已存在时的操作, 默认为 'append'.
+            表已存在时的操作. 'replace' 删除并重建表, 'append' 追加行,
+            'fail' 抛出错误. 默认为 'append'.
         index : bool, optional
             是否写入 DataFrame 索引, 默认为 False.
         log : bool, optional
             是否打印写入状态, 默认为 False.
         **kwargs : Any
-            用于模式和表选择的额外参数.
+            数据库, 模式, 表和列定义参数.
 
         返回
         ----
@@ -362,7 +372,9 @@ class main(meta, type('', (), config.recommend_settings)):
         with self.__engine__(**parameters) as con:
             con.register('df_obj', df_obj)
 
+            # Match columns by name on insert. | 追加时按列名匹配写入.
             insert_stmt = "INSERT INTO {database}.{schema}.{table} BY NAME SELECT * FROM df_obj".format(**parameters)
+            # Fall back to the DataFrame schema. | 回退为按 DataFrame 推断表结构.
             create_stmt = "CREATE OR REPLACE TABLE {database}.{schema}.{table} AS SELECT * FROM df_obj".format(**parameters)
 
             if table_exist:

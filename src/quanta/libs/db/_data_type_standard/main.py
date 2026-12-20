@@ -18,6 +18,8 @@ def data_trans(
     """
     ===========================================================================
     Translates a data type string to the target engine standard.
+    Uses target data_type mapping; unknown base types map to UNDIFINED.
+    Size suffixes are kept only for mapped types listed under MPS.
 
     Parameters
     ----------
@@ -32,6 +34,8 @@ def data_trans(
         The translated data type in the target standard.
     ---------------------------------------------------------------------------
     将数据类型字符串转换为目标引擎标准.
+    使用目标引擎的 data_type 映射; 未知基础类型映射为 UNDIFINED.
+    仅当映射后的类型列在 MPS 中时保留大小后缀.
 
     参数
     ----
