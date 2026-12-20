@@ -14,8 +14,8 @@ __all__ = ['timing_decorator', 'doc_inherit', 'lru_cache']
 def doc_inherit(source_func: Any) -> Callable:
     """
     ===========================================================================
-    A decorator that copies the docstring from a source function to the
-    decorated method.
+    Copies source_func.__doc__ onto the target function, replacing any
+    existing target docstring.
 
     Parameters
     ----------
@@ -27,7 +27,7 @@ def doc_inherit(source_func: Any) -> Callable:
     Callable
         The decorated method with the inherited docstring.
     ---------------------------------------------------------------------------
-    从源函数复制文档字符串到装饰方法的装饰器.
+    将 source_func.__doc__ 复制到目标函数, 覆盖目标原有文档字符串.
 
     参数
     ----
@@ -53,8 +53,9 @@ def timing_decorator(
 ) -> Callable:
     """
     ===========================================================================
-    A timer decorator that supports logging execution time for data
-    source operations.
+    Creates a decorator that prints elapsed execution time to stdout when
+    show_time is True. Runs below 0.01 ms are omitted; runs of at least
+    0.1 s use seconds, otherwise milliseconds.
 
     Parameters
     ----------
@@ -70,7 +71,8 @@ def timing_decorator(
     Callable
         The decorated function with timing logic.
     ---------------------------------------------------------------------------
-    支持记录数据源操作执行时间的计时装饰器.
+    返回装饰器, 在 show_time 为 True 时向标准输出打印执行时间.
+    低于 0.01 ms 不打印; 达到 0.1 s 使用秒, 否则使用毫秒.
 
     参数
     ----
@@ -119,24 +121,66 @@ def timing_decorator(
     return decorator
 
 def lru_cache(maxsize: int = 4) -> Callable:
-    """Class-method-aware LRU cache decorator | 类方法感知的 LRU 缓存装饰器"""
+    """
+    ===========================================================================
+    Caches classmethod results by class, positional and keyword arguments.
+    Evicts the oldest inserted entry when full; cache hits do not refresh
+    entry order. This is not a recency-based LRU policy.
+
+    Parameters
+    ----------
+    maxsize : int
+        Maximum number of entries per decorated method. Default is 4.
+
+    Returns
+    -------
+    Callable
+        A decorator that wraps a classmethod implementation.
+
+    Notes
+    -----
+    Keys include cls, positional arguments and sorted keyword items, so
+    arguments must be hashable. Use a positive maxsize.
+
+    ---------------------------------------------------------------------------
+    按类, 位置参数及关键字参数缓存类方法结果. 缓存满时淘汰最早插入的条目,
+    命中不会刷新条目顺序. 此实现并非按最近访问淘汰的 LRU 策略.
+
+    参数
+    ----
+    maxsize : int
+        每个被装饰方法最多保留的条目数. 默认为 4.
+
+    返回
+    ----
+    Callable
+        包装类方法实现的装饰器.
+
+    说明
+    ----
+    键包含 cls, 位置参数及排序后的关键字项, 因此这些参数必须可哈希.
+    maxsize 应为正整数.
+    ---------------------------------------------------------------------------
+    """
     def decorator(func: Callable) -> Callable:
-        """Wraps a classmethod with LRU caching | 用 LRU 缓存包装类方法"""
-        # 闭包内的缓存字典: Key 为 (cls, args, kwargs)
+        """Wraps a function with a bounded cache | 用有界缓存包装函数"""
+        # One cache per decorated method; key: (cls, args, kwargs).
+        # 每个被装饰方法各有缓存; 键为 (类, 位置参数, 关键字参数).
         _cache = {}
         
         @wraps(func)
         def wrapper(cls: Any, *args: Any, **kwargs: Any) -> Any:
             """Returns the cached result, computing if absent | 返回缓存结果, 缺失时计算"""
-            # 关键点: 将 cls 本身作为 Key 的一部分
+            # Include cls so different classes use different keys. | 将 cls 纳入键以区分不同类.
             key = (cls, args, tuple(sorted(kwargs.items())))
             
             if key not in _cache:
-                # 简单的 LRU 清理逻辑
+                # Evict the oldest inserted entry; hits do not refresh order.
+                # 淘汰最早插入的条目, 命中不刷新顺序.
                 if len(_cache) >= maxsize:
                     _cache.pop(next(iter(_cache)))
                 
-                # 执行真正的计算
+                # Compute and store on a miss. | 未命中时计算并保存.
                 _cache[key] = func(cls, *args, **kwargs)
                 
             return _cache[key]

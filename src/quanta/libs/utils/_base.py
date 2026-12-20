@@ -19,8 +19,8 @@ __all__ = [
 def filter_class_attrs(class_object: Type[Any]) -> Dict[str, Any]:
     """
     ===========================================================================
-    Extracts attributes and their values from a class object, excluding
-    dunder methods.
+    Returns direct entries from class_object.__dict__, excluding dunder
+    names.
 
     Parameters
     ----------
@@ -33,7 +33,7 @@ def filter_class_attrs(class_object: Type[Any]) -> Dict[str, Any]:
         A dictionary where keys are attribute names and values are their
         corresponding values.
     ---------------------------------------------------------------------------
-    从类对象中提取属性及其值, 排除双下划线方法.
+    返回 class_object.__dict__ 中的直接条目, 排除双下划线名称.
 
     参数
     class_object : Type[Any]
@@ -46,7 +46,7 @@ def filter_class_attrs(class_object: Type[Any]) -> Dict[str, Any]:
     ---------------------------------------------------------------------------
     """
     def check_double_underscore(s: str) -> bool:
-        """Check if string is a dunder method | 检查字符串是否为双下划线方法"""
+        """Return True for a dunder name longer than four characters | 长度大于 4 的双下划线名称返回 True"""
         return s.startswith('__') and s.endswith('__') and len(s) > 4
 
     dic = {
@@ -58,8 +58,8 @@ def filter_class_attrs(class_object: Type[Any]) -> Dict[str, Any]:
 def filter_parents_class_attrs(class_object: Type[Any]) -> Dict[str, Any]:
     """
     ===========================================================================
-    Extracts attributes from a class and all its parent classes (MRO),
-    excluding dunder methods.
+    Collects direct class dictionary entries across the MRO, excluding
+    dunder names. Base entries are merged first; derived entries override them.
 
     Parameters
     ----------
@@ -72,7 +72,8 @@ def filter_parents_class_attrs(class_object: Type[Any]) -> Dict[str, Any]:
         A dictionary containing merged attributes from the entire
         inheritance hierarchy.
     ---------------------------------------------------------------------------
-    从类及其所有父类(MRO)中提取属性, 排除双下划线方法.
+    沿 MRO 汇总各类直接字典条目, 排除双下划线名称.
+    先合并基类条目, 再由派生类覆盖同名项.
 
     参数
     ----
@@ -86,22 +87,22 @@ def filter_parents_class_attrs(class_object: Type[Any]) -> Dict[str, Any]:
     ---------------------------------------------------------------------------
     """
     def check_double_underscore(s: str) -> bool:
-        """Check if string is a dunder method | 检查字符串是否为双下划线方法"""
+        """Return True for a dunder name longer than four characters | 长度大于 4 的双下划线名称返回 True"""
         return s.startswith('__') and s.endswith('__') and len(s) > 4
     all_attrs = {}
-    for cls in reversed(class_object.__mro__):  # 反向遍历 MRO, 先处理基类
-        # 忽略 object 类, 因为它包含大量不相关的内置属性
+    for cls in reversed(class_object.__mro__):
+        # Traverse in reverse so base classes merge first. | 反向遍历 MRO, 先合并基类属性.
+        # Skip object and its unrelated built-in attributes. | 跳过 object 类及其无关内置属性.
         if cls is object:
             continue
 
-        # 获取当前类 (cls) 的直接属性
+        # Read direct class attributes. | 获取当前类的直接属性.
         current_cls_attrs = {}
         for name, value in cls.__dict__.items():
             if not check_double_underscore(name):
                 current_cls_attrs[name] = value
 
-        # 将当前类的属性合并到最终字典中
-        # 由于我们是反向遍历 MRO, 先加入基类的属性, 然后子类的同名属性会覆盖它们
+        # Merge after base classes so derived values win. | 先合并基类, 再由派生类覆盖同名项.
         all_attrs.update(current_cls_attrs)
 
     return all_attrs
@@ -109,8 +110,8 @@ def filter_parents_class_attrs(class_object: Type[Any]) -> Dict[str, Any]:
 def merge_dicts(*dicts: Dict[str, Any]) -> Dict[str, Any]:
     """
     ===========================================================================
-    Merges multiple dictionaries into one, with later dictionaries
-    overriding earlier ones for common keys.
+    Merges dictionaries over the union of their keys. For each key, the
+    last non-None value wins; if every value is None, the result is None.
 
     Parameters
     ----------
@@ -122,7 +123,8 @@ def merge_dicts(*dicts: Dict[str, Any]) -> Dict[str, Any]:
     Dict[str, Any]
         A new dictionary containing the merged key-value pairs.
     ---------------------------------------------------------------------------
-    将多个字典合并为一个, 后面字典的键值会覆盖前面字典的键值.
+    按键的并集合并多个字典. 每个键取最后一个非 None 值;
+    如果所有值均为 None, 结果也为 None.
 
     参数
     ----
@@ -276,7 +278,7 @@ class DictBundle:
     def _is_dispatchable(value: Any, pandas_types: Tuple[type, ...]) -> bool:
         """Field takes part in dispatch | 判断字段是否参与分发"""
         if getattr(type(value), DictBundle.flag, False):
-            # 生成对象由它自己的钩子负责, 不在本层递归分发
+            # Generated objects use their own hook. | 生成对象由自身钩子处理, 不在本层递归分发.
             return False
         if isinstance(value, pandas_types):
             return True
@@ -387,7 +389,7 @@ class DictBundle:
         def describe(value: Any, pandas_types: Tuple[type, ...]) -> Any:
             """Describes one field value | 描述单个字段值"""
             if isinstance(value, pandas_types):
-                # 自定义 pandas_types 不一定有 shape, 不能假定
+                # Custom pandas types may not define shape. | 自定义 pandas 类型不一定有 shape.
                 shape = getattr(value, 'shape', None)
                 if shape is None:
                     return f"<{type(value).__name__}>"
@@ -430,7 +432,9 @@ class DictBundle:
         Attribute lookup on a field name never reaches this hook, so field
         names always win over dispatched names. Names starting with an
         underscore are rejected to keep copy, deepcopy, pickle and IPython
-        probing intact.
+        probing intact. Every dispatchable field must expose the requested
+        attribute; a missing attribute raises AttributeError. Nested
+        generated objects are excluded from this layer.
 
         Parameters
         ----------
@@ -454,7 +458,8 @@ class DictBundle:
 
         字段名的属性访问不会进入这个钩子, 所以字段名永远优先于分发的名字. 下划线
         开头的名字一律拒绝, 以保证 copy, deepcopy, pickle 与 IPython 的探测不被
-        劫持.
+        劫持. 所有参与分发的字段都必须提供请求的属性, 任一缺失都会抛出
+        AttributeError. 嵌套生成对象不在本层分发范围内.
 
         参数
         ----

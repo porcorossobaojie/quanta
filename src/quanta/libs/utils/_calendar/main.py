@@ -14,10 +14,10 @@ from ...db.main import main as db
 class main():
     """
     ===========================================================================
-    Trading calendar utilities providing calendar days and trade days with
-    configurable time biases, backed by JoinQuant or a local backup table.
+    Builds daily calendar days and JoinQuant trade days with configurable
+    time offsets. Trade days fall back to a local backup table.
     ---------------------------------------------------------------------------
-    交易日历工具, 提供可配置时间偏置的日历日和交易日, 由聚宽或本地备份表支持.
+    构建带可配置时间偏移的每日日历和聚宽交易日; 交易日支持回退至本地备份表.
     ---------------------------------------------------------------------------
     """
 
@@ -29,7 +29,54 @@ class main():
         name: Optional[str] = None,
         baktable: str = 'astockeodprices'
     ) -> None:
-        """Initializes the calendar with start date and time biases | 用起始日期和时间偏置初始化日历"""
+        """
+        =======================================================================
+        Initializes the calendar from a start date and time offsets.
+
+        Parameters
+        ----------
+        start : Union[str, pd.Timestamp]
+            First date of both calendars.
+        bias : str
+            Offset subtracted from today when building calendar days and
+            querying JoinQuant. Default is '19 hours'.
+        daily_bias : str, optional
+            Offset added to both date series. None skips the offset.
+            Default is '15 hours'.
+        name : str, optional
+            Column or index name for dates. None uses flow.config.trade_dt.
+        baktable : str
+            Backup table used when the JoinQuant request fails.
+            Default is 'astockeodprices'.
+
+        Returns
+        -------
+        None
+            Always None.
+        -----------------------------------------------------------------------
+        用起始日期和时间偏移初始化日历.
+
+        参数
+        ----
+        start : Union[str, pd.Timestamp]
+            两个日历序列的首个日期.
+        bias : str
+            构建自然日历及向聚宽查询时, 从今天减去的偏移量.
+            默认为 '19 hours'.
+        daily_bias : str, optional
+            加到两个日期序列上的偏移量. None 表示不添加.
+            默认为 '15 hours'.
+        name : str, optional
+            日期的列名或索引名. None 时使用 flow.config.trade_dt.
+        baktable : str
+            聚宽请求失败时读取的备份表. 默认为 'astockeodprices'.
+
+        返回
+        ----
+        None
+            始终返回 None.
+        -----------------------------------------------------------------------
+        """
         self.start = pd.to_datetime(start)
         self.bias = bias
         self.daily_bias = daily_bias
@@ -73,7 +120,18 @@ class main():
         daily_bias: Optional[str],
         name: str
     ) -> pd.Series:
-        """Builds the trade day series from JoinQuant or the backup table | 从聚宽或备份表构建交易日序列"""
+        """
+        =======================================================================
+        Fetches JoinQuant trade days from start through today minus bias.
+        On any exception, reads the backup column, removes the stored data
+        time bias, filters from start, then sorts and deduplicates. The
+        optional daily_bias is added in both branches.
+        -----------------------------------------------------------------------
+        从 start 到 今天减 bias 获取聚宽交易日. 任意异常时读取备份表列,
+        扣除数据存储时的时间偏移, 从 start 起筛选后排序并去重.
+        两个分支都会应用可选的 daily_bias.
+        -----------------------------------------------------------------------
+        """
         try:
             import jqdatasdk as jq
             jq.auth(**login_info('account').joinquant)
@@ -86,6 +144,7 @@ class main():
             trade_days.name = name
 
         except Exception:
+            # Use stored trade dates on any exception. | 任意异常时回退到本地存储的交易日.
             trade_days = db().__read__(
                 table = self.baktable,
                 columns = name).iloc[:, 0] - pd.Timedelta(settings('data').public_keys.recommend_settings.time_bias)
@@ -115,6 +174,9 @@ class main():
         """
         =======================================================================
         Selects a slice of days bounded by start, end, or a window of length.
+        Exactly one of start, end and window must be None. Bounds are
+        inclusive. With start and window, take the first window rows; with
+        end and window, take the last window rows.
 
         Parameters
         ----------
@@ -134,6 +196,8 @@ class main():
             The selected day slice.
         -----------------------------------------------------------------------
         按 start, end 或 window 长度选取一段日期切片.
+        start, end 和 window 中必须恰好一个为 None. 起止边界均包含.
+        与 start 同用窗口时取前 window 行, 与 end 同用时取后 window 行.
 
         参数
         ----
@@ -152,6 +216,7 @@ class main():
             选取的日期切片.
         -----------------------------------------------------------------------
         """
+        # Exactly one selector must be omitted. | 三个选择参数中必须恰好一个省略.
         parameter_bool = [i is None for i in [start, end, window]]
         if all(parameter_bool) or not any(parameter_bool):
             raise ValueError("<start>, <end>, <window> must have 2 not None values and 1 None value")
