@@ -8,23 +8,46 @@ Created on Fri Feb 27 16:50:12 2026
 import pandas as pd
 from ..._pandas.gen.portfolio import PortfolioResult as _PortfolioResult
 from functools import lru_cache
-from typing import Optional, Tuple
+from typing import Any, Dict, Optional, Tuple
 from ....config import settings
 from ....libs.utils._decorator import doc_inherit
 
 from .core import *
 from .._cap.core import *
+from .._options import (
+    get_option,
+    get_options,
+    get_recommend_options,
+    set_options,
+    unset,
+)
 
 config = settings('flow')
 
 
-class class_obj:
+class _options_meta(type):
+    """Class-level option properties | 类级选项属性"""
+
+    @property
+    def options(cls) -> Dict[str, Any]:
+        """Return the effective experiment options | 返回当前实验的有效参数"""
+        return get_options()
+
+    @property
+    def recommend_options(cls) -> Dict[str, Any]:
+        """Return the initialization defaults | 返回初始化默认参数"""
+        return get_recommend_options()
+
+
+class class_obj(metaclass=_options_meta):
     """
     ===========================================================================
     Static utility class registered to Pandas for standalone flow extra
-    operations.
+    operations. Experiment defaults are available through set_options,
+    options, and recommend_options.
     ---------------------------------------------------------------------------
     注册到 Pandas 的静态工具类, 用于独立的数据流额外操作.
+    实验默认值通过 set_options, options 和 recommend_options 访问.
     ---------------------------------------------------------------------------
     """
     merge = staticmethod(merge)
@@ -33,6 +56,7 @@ class class_obj:
     unit = staticmethod(Unit)
     chain = staticmethod(Chain)
     industry = staticmethod(industry)
+    set_options = staticmethod(set_options)
 
 setattr(pd, config.extra_pandas_attrname, class_obj)
 
@@ -255,21 +279,31 @@ class flow_extra():
     def corr(self, others: Optional[pd.DataFrame] = None) -> pd.Series:
         return corr(self._obj, others)
 
-    @lru_cache(maxsize=2)
     @doc_inherit(Chain)
     def chain(
         self,
-        cash: float = 10000,
-        trade_cost: bool = True
+        cash: Any = unset,
+        trade_cost: Any = unset
     ) -> Chain:
+        cash = get_option('chain.cash') if cash is unset else cash
+        trade_cost = (
+            get_option('chain.trade_cost') if trade_cost is unset else trade_cost
+        )
+        return self._chain(cash, trade_cost)
+
+    @lru_cache(maxsize=2)
+    def _chain(self, cash: Any, trade_cost: Any) -> Chain:
         return Chain(self._obj, cash, trade_cost)
 
     @doc_inherit(test)
     def test(
         self,
-        shift: int = 1
+        shift: Any = unset,
+        *,
+        cost: Any = unset,
+        limit: Any = unset
     ) -> 'test':
-        return test(self._obj, shift)
+        return test(self._obj, shift, cost=cost, limit=limit)
 
     @doc_inherit(concept)
     def concept(

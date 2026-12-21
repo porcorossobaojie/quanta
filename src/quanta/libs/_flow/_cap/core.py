@@ -8,8 +8,9 @@ Created on Fri Mar  6 10:52:40 2026
 from box import Box
 import pandas as pd
 from functools import lru_cache
-from typing import Optional, Union, Dict
+from typing import Any, Optional, Union, Dict
 from .base import Series, DataFrame
+from .._options import get_option, unset
 
 __all__ = ['Series', 'DataFrame', 'Unit', 'Chain']
 
@@ -444,9 +445,9 @@ class Chain:
     Attributes
     ----------
     cash : float
-        Initial cash for the chain.
+        Initial cash for the chain. Defaults to the active chain.cash option.
     trade_cost : bool
-        Whether to account for trading costs.
+        Whether to account for trading costs. Defaults to chain.trade_cost.
     _obj : DataFrame
         Source target weights for each period.
     ---------------------------------------------------------------------------
@@ -455,9 +456,9 @@ class Chain:
     属性
     ----
     cash : float
-        链条的初始现金.
+        链条的初始现金. 默认取当前 chain.cash 选项.
     trade_cost : bool
-        是否计算交易成本.
+        是否计算交易成本. 默认取当前 chain.trade_cost 选项.
     _obj : DataFrame
         各时期的原始目标权重.
     ---------------------------------------------------------------------------
@@ -465,8 +466,8 @@ class Chain:
     def __init__(
         self,
         dataframe: pd.DataFrame,
-        cash: float = 10000,
-        trade_cost: bool = True
+        cash: Any = unset,
+        trade_cost: Any = unset
     ) -> None:
         """
         =======================================================================
@@ -477,9 +478,11 @@ class Chain:
         dataframe : pd.DataFrame
             DataFrame containing target weights over time.
         cash : float
-            Initial starting cash. Default is 10000.
+            Initial starting cash. If omitted, uses chain.cash, initialized
+            to 10000.
         trade_cost : bool
-            Whether to enable trading costs. Default is True.
+            Whether to enable trading costs. If omitted, uses chain.trade_cost,
+            initialized to True.
         -----------------------------------------------------------------------
         初始化回测链条.
 
@@ -488,13 +491,15 @@ class Chain:
         dataframe : pd.DataFrame
             包含随时间变化的目标权重的 DataFrame.
         cash : float
-            初始启动现金. 默认为 10000.
+            初始启动现金. 省略时使用 chain.cash, 初始值为 10000.
         trade_cost : bool
-            是否启用交易成本. 默认为 True.
+            是否启用交易成本. 省略时使用 chain.trade_cost, 初始值为 True.
         -----------------------------------------------------------------------
         """
-        self.cash = cash
-        self.trade_cost = trade_cost
+        self.cash = get_option('chain.cash') if cash is unset else cash
+        self.trade_cost = (
+            get_option('chain.trade_cost') if trade_cost is unset else trade_cost
+        )
         self._obj = DataFrame(dataframe)
 
     def __call__(self) -> Dict[pd.Timestamp, Unit]:

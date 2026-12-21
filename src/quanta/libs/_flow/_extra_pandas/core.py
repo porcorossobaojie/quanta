@@ -12,6 +12,7 @@ from ..._pandas.gen.portfolio import PortfolioResult as _PortfolioResult
 from functools import lru_cache
 from typing import Optional, Union, Dict, Any, Tuple
 from quanta.libs._flow._main import __instance__
+from quanta.libs._flow._options import get_option, get_recommend_options, unset
 from quanta.config import settings
 from quanta.libs.utils import dict_to_dataclass
 
@@ -1127,12 +1128,14 @@ class test:
 
     This class provides a streamlined interface for calculating theoretical
     and real-world portfolio returns, considering trade constraints like
-    price limits and costs.
+    price limits and costs. The shift, cost, and limit defaults are read from
+    pd.f.options at construction, and explicit arguments take precedence.
     ---------------------------------------------------------------------------
     用于快速策略验证的高级回测引擎.
 
     此类提供了一个简化的接口, 用于计算理论和现实世界的投资组合收益率, 同时考虑
-    价格限制和成本等交易约束.
+    价格限制和成本等交易约束. shift, cost 和 limit 的默认值在创建实例时从
+    pd.f.options 读取, 显式传入的参数优先.
     ---------------------------------------------------------------------------
     """
     trade_price = config.trade_keys.avgprice_adj
@@ -1140,15 +1143,23 @@ class test:
     compare_price = config.trade_keys.avgprice
     high = config.trade_keys.high_limit
     low = config.trade_keys.low_limit
-    limit = 0.01
-    cost = 0.00075
+    limit = get_recommend_options()['test.limit']
+    cost = get_recommend_options()['test.cost']
 
     def __init__(
         self,
         df: pd.DataFrame,
-        shift: int = 1
+        shift: Any = unset,
+        *,
+        cost: Any = unset,
+        limit: Any = unset
     ) -> None:
         """Shift and normalize positive targets | 将目标权重移期, 仅保留正值并逐行归一化"""
+        shift = get_option('test.shift') if shift is unset else shift
+        self.cost = get_option('test.cost') if cost is unset else cost
+        self.limit = (
+            get_option('test.limit') if limit is unset else limit
+        )
         df = df.astype('float').shift(shift)
         df = df[df > 0].dropna(how='all', axis=1).dropna(how='all', axis=0)
         df = df.div(df.sum(axis=1), axis=0)
