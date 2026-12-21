@@ -193,7 +193,7 @@ factor calculations. `transform` of the catalog is performed by
 ```python
 df = {i: getattr(cls, i)() * j for i, j in dic.items()}
 df = pd.concat(df, axis=1)
-df = df.groupby(df.columns.get_level_values(1), axis=1).sum(min_count=len(dic))
+df = df.T.groupby(level=1).sum(min_count=len(dic)).T
 ```
 
 The current function has no return statement. Therefore the aggregate
@@ -474,7 +474,7 @@ summary = cls.summary()
 ```python
 df = {i: getattr(cls, i)() * j for i, j in dic.items()}
 df = pd.concat(df, axis=1)
-df = df.groupby(df.columns.get_level_values(1), axis=1).sum(min_count=len(dic))
+df = df.T.groupby(level=1).sum(min_count=len(dic)).T
 ```
 
 当前函数没有 return 语句, 因此通过 `summary()` 暴露的 `_group` 聚合入口返回

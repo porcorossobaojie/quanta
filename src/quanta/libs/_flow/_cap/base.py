@@ -146,9 +146,9 @@ class Series(pd.Series):
                 np.nansum(meta_values[pos]),
                 np.nansum(meta_values[~pos])
             )
-            x.values[:] = meta_values / (values / total_weight)
+            x.iloc[:] = meta_values / (values / total_weight)
         else: # 计算多空差异,以差异为权重1,再*total_weight
-            x.values[:] = meta_values / (np.abs(np.nansum(meta_values)) / total_weight)
+            x.iloc[:] = meta_values / (np.abs(np.nansum(meta_values)) / total_weight)
         return x
 
     def ___lazymem_clean__(self) -> None:
@@ -281,7 +281,9 @@ class Series(pd.Series):
         """Initializes Series with data and attributes | 使用数据和属性初始化 Series"""
         params = config.recommend_settings.to_dict() | kwargs
         [setattr(self, f'_{i}',j) for i,j in params.items()]
-        super().__init__(data, index, dtype, name, copy, fastpath)
+        # Keep fastpath in the public signature, not in pandas' private constructor API.
+        # 保留旧调用参数, 但不向 pandas 传递已移除的 fastpath.
+        super().__init__(data=data, index=index, dtype=dtype, name=name, copy=copy)
 
     @property
     def __zero_check__(self) -> bool:
@@ -419,7 +421,7 @@ class Series(pd.Series):
             x = self.astype('float64')
         else:
             x = self.__pos_neg_rebalance__(zero_adj, total_weight * cash)
-            x.values[:] = x.values / self.current().values
+            x.iloc[:] = x.values / self.current().values
         x._unit = 'share'
         return x
 
@@ -446,7 +448,7 @@ class Series(pd.Series):
     def __assets_to_share__(self, **kwargs: Any) -> 'Series':
         """Converts assets to share counts | 将资产转换为持股数量"""
         x = self.astype('float64')
-        x.values[:] = x.values / self.current().values
+        x.iloc[:] = x.values / self.current().values
         x._unit = 'share'
         return x
 
@@ -460,7 +462,7 @@ class Series(pd.Series):
         total_weight = 1 if total_weight is None else total_weight
         x = self.astype('float64')
         if not self.__zero_check__:
-            x.values[:] = x.values * self.current().values
+            x.iloc[:] = x.values * self.current().values
             x = x.__assets_to_weight__(zero_adj, total_weight)
         x._unit = 'weight'
         return x
@@ -468,7 +470,7 @@ class Series(pd.Series):
     def __share_to_assets__(self, **kwargs: Any) -> 'Series':
         """Converts shares to asset values | 将持股数量转换为资产值"""
         x = self.astype('float64')
-        x.values[:] = x.values * self.current().values
+        x.iloc[:] = x.values * self.current().values
         x._unit = 'assets'
         return x
 
@@ -507,7 +509,7 @@ class Series(pd.Series):
             if not hasattr(self, '_internal_hash_code_result'):
                 self._internal_hash_code_result = post_adj.index.get_indexer(self.index)
             post_adj = post_adj.iloc[self._internal_hash_code_result].values
-            self.values[:] = self.values * post_adj
+            self.iloc[:] = self.values * post_adj
         self.___lazymem_clean__()
         self._name = trade_dt
 
@@ -673,7 +675,7 @@ class Series(pd.Series):
             if not hasattr(self, '_internal_hash_code_result'):
                 self._internal_hash_code_result = post_adj.index.get_indexer(self.index)
             post_adj = post_adj.iloc[self._internal_hash_code_result].values
-            x.values[:] = self.values / post_adj
+            x.iloc[:] = self.values / post_adj
         x._is_adj = True
         return x
 
@@ -687,7 +689,7 @@ class Series(pd.Series):
             if not hasattr(self, '_internal_hash_code_result'):
                 self._internal_hash_code_result = post_adj.index.get_indexer(self.index)
             post_adj = post_adj.iloc[self._internal_hash_code_result].values
-            x.values[:] = self.values * post_adj
+            x.iloc[:] = self.values * post_adj
         x._is_adj = False
         return x
 

@@ -539,7 +539,7 @@ class Chain:
     @property
     def returns(self) -> pd.Series:
         """Returns periodic returns | 返回定期收益率"""
-        return self.settle.pct_change()
+        return self.settle.ffill().pct_change(fill_method=None)
 
     @property
     @lru_cache(maxsize=1)

@@ -43,8 +43,7 @@
 - Core `maxdown()` and `Series.analysis.maxdown()` default `iscumprod=True`;
   `DataFrame.analysis.maxdown()` defaults to `False`. Core `sharpe()` defaults
   to `iscumprod=True`; both accessors default to `False`.
-- The core module uses a Numba max-down kernel when Numba is importable and a
-  NumPy fallback otherwise.
+- `maxdown` uses the required Numba kernel.
 
 ---
 
@@ -88,4 +87,4 @@
 - 核心 `maxdown()` 和 `Series.analysis.maxdown()` 默认 `iscumprod=True`;
   `DataFrame.analysis.maxdown()` 默认 `False`. 核心 `sharpe()` 默认
   `iscumprod=True`; 两个访问器默认 `False`.
-- 核心模块在可导入 Numba 时使用 Numba 回撤内核, 否则使用 NumPy 回退实现.
+- `maxdown` 使用 Numba 回撤内核, Numba 为必需依赖.

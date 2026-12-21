@@ -172,7 +172,7 @@ class main():
     def liquidity(cls) -> pd.DataFrame:
         """Average monthly, quarterly and annual turnover factors | 取月度, 季度和年度换手因子的均值"""
         x = pd.concat([cls._base.month_turnover(), cls._base.quarter_turnover(), cls._base.annual_turnover()], axis=1)
-        x = x.groupby(x.columns, axis=1).mean()
+        x = x.T.groupby(level=0).mean().T
         return x
 
     @classmethod

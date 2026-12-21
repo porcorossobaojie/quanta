@@ -12,18 +12,7 @@ analysis/
 └── docs/      # this four-file manual
 ```
 
-`core.py` imports Numba optionally:
-
-```python
-try:
-    from numba import njit
-    HAS_NUMBA = True
-except ImportError:
-    HAS_NUMBA = False
-```
-
-When Numba is available, `maxdown` uses `_maxdown_numba`, decorated with
-`@njit(cache=True)`. Otherwise the NumPy fallback `_maxdown_numpy` is used.
+Numba is required. `maxdown` calls `_maxdown_numba`, compiled with `@njit(cache=True)`.
 
 ## Composition and responsibilities
 
@@ -33,7 +22,6 @@ When Numba is available, `maxdown` uses `_maxdown_numba`, decorated with
 | DataFrame accessors | `main.py` | Forward DataFrame arguments | DataFrame or Series |
 | Drawdown orchestration | `core.maxdown` | Prepare levels/returns, call the selected kernel, map positions back to labels | Five-row DataFrame |
 | Numba drawdown kernel | `_maxdown_numba` | Scan each column for peak, trough and best drawdown | Position/value arrays |
-| NumPy fallback | `_maxdown_numpy` | Compute the same quantities with running maxima and vectorized reductions | Position/value arrays |
 | Sharpe | `core.sharpe` | Convert levels to returns, compute mean/std and annualize | Series |
 | Effective score | `core.effective` | Difference adjacent ordered columns and sum signed squares | Series |
 
@@ -74,7 +62,7 @@ else:
 In levels mode the input is used directly, with zeros treated as missing. In
 returns mode missing returns temporarily act as a factor of 1.0 during
 compounding, and the original missing rows are restored to NA afterward. Wealth
-values equal to zero are treated as missing. The selected Numba or NumPy path
+values equal to zero are treated as missing. The Numba kernel
 receives a float64 array with NaN for missing entries.
 
 The Numba kernel keeps a running peak per column:
@@ -109,21 +97,6 @@ The stored `pct` is the peak-to-trough fraction, so a fall from 120 to 90 yields
 `90 / 120 - 1 = -0.25`. A column with no valid values receives -1 positions and
 NaN values. The Numba kernel is a serial column loop and caches compiled code; it
 does not use `parallel=True`.
-
-The NumPy fallback builds a running maximum and a drawdown array:
-
-```python
-fill = vals.copy()
-fill[np.isnan(vals)] = -np.inf
-np.maximum.accumulate(fill, axis=0, out=fill)
-dd = vals / fill - 1.0
-dd_min = np.nanmin(dd, axis=0)
-```
-
-It finds the first trough where `dd == dd_min` with `np.argmax` over boolean
-equality, then uses `np.searchsorted` on the running maximum to recover the
-earliest peak position. Both paths return the same five quantities: peak
-position, trough position, peak value, trough value and drawdown fraction.
 
 ### Example: drawdown from levels
 
@@ -225,18 +198,16 @@ Row R2 has two negative 0.1 changes, giving two negative 0.01 contributions.
   returns mode. Core sharpe defaults to levels mode; both sharpe accessors default
   to returns mode.
 - `effective()` never sorts columns. Callers supply the ordering.
-- Numba caching stores compiled code, not computed results. The NumPy fallback is
-  used when Numba cannot be imported.
+- Numba caching stores compiled code, not computed results.
 
 ## Source map
 
 | Component | Source |
 |---|---|
-| Numba maxdown kernel | [core.py](../core.py#L20-L100) |
-| NumPy maxdown fallback | [core.py](../core.py#L102-L152) |
-| maxdown orchestration | [core.py](../core.py#L154-L236) |
-| sharpe | [core.py](../core.py#L239-L308) |
-| effective | [core.py](../core.py#L311-L355) |
+| Numba maxdown kernel | [core.py](../core.py#L15-L95) |
+| maxdown orchestration | [core.py](../core.py#L98-L177) |
+| sharpe | [core.py](../core.py#L180-L249) |
+| effective | [core.py](../core.py#L252-L296) |
 | Series accessor | [main.py](../main.py#L16-L46) |
 | DataFrame accessor | [main.py](../main.py#L50-L85) |
 
@@ -256,18 +227,7 @@ analysis/
 └── docs/      # 本四文件手册
 ```
 
-`core.py` 可选导入 Numba:
-
-```python
-try:
-    from numba import njit
-    HAS_NUMBA = True
-except ImportError:
-    HAS_NUMBA = False
-```
-
-有 Numba 时, `maxdown` 使用 `@njit(cache=True)` 装饰的 `_maxdown_numba`;
-否则使用 NumPy 回退 `_maxdown_numpy`.
+Numba 为必需依赖. `maxdown` 调用由 `@njit(cache=True)` 编译的 `_maxdown_numba`.
 
 ## 函数组合与职责分工
 
@@ -277,7 +237,6 @@ except ImportError:
 | DataFrame 访问器 | `main.py` | 转发 DataFrame 参数 | DataFrame 或 Series |
 | 回撤编排 | `core.maxdown` | 准备净值/收益, 调用内核, 把位置映射回标签 | 五行 DataFrame |
 | Numba 回撤内核 | `_maxdown_numba` | 逐列扫描峰值, 谷值和最佳回撤 | 位置和数值数组 |
-| NumPy 回退 | `_maxdown_numpy` | 用运行最大值和向量化归约计算同样结果 | 位置和数值数组 |
 | 夏普比率 | `core.sharpe` | 净值转收益, 计算均值/标准差并年化 | Series |
 | effective 得分 | `core.effective` | 对相邻有序列求带符号平方和 | Series |
 
@@ -316,8 +275,7 @@ else:
 
 净值模式直接使用输入, 零净值视为缺失. 收益模式在复利时把缺失收益暂时视为
 因子 1.0, 复利后再把原始缺失行恢复为 NA. 零周期收益本身不缺失, 复利后的零
-财富视为缺失. 选中的 Numba 或
-NumPy 路径接收一个缺失处为 NaN 的 float64 数组.
+财富视为缺失. Numba 内核接收一个缺失处为 NaN 的 float64 数组.
 
 Numba 内核为每列维护运行峰值:
 
@@ -349,20 +307,6 @@ for i in range(best_i + 1):
 `pct` 是峰谷之间的分数收益, 从 120 跌到 90 时是
 `90 / 120 - 1 = -0.25`. 全无有效值的列得到 -1 位置和 NaN 数值. Numba 内核是
 逐列串行循环, 只缓存编译产物, 未使用 `parallel=True`.
-
-NumPy 回退先构造运行最大值和回撤数组:
-
-```python
-fill = vals.copy()
-fill[np.isnan(vals)] = -np.inf
-np.maximum.accumulate(fill, axis=0, out=fill)
-dd = vals / fill - 1.0
-dd_min = np.nanmin(dd, axis=0)
-```
-
-它用布尔等式和 `np.argmax` 找到首个与 `dd_min` 相等的谷值, 再在运行最大值上
-用 `np.searchsorted` 找回最早峰值位置. 两条路径都返回峰值位置, 谷值位置,
-峰值, 谷值和回撤比例.
 
 ### 示例: 由净值计算回撤
 
@@ -458,16 +402,15 @@ R1 行的相邻变化为 0.1 和 0.1, 贡献两个正 0.01; R2 行为两个负 0
 - 核心和 Series maxdown 默认净值模式; DataFrame maxdown 默认收益模式. 核心
   sharpe 默认净值模式, 两个 sharpe 访问器默认收益模式.
 - `effective()` 不会排序; 排序由调用者保证.
-- Numba 缓存编译产物而非计算结果. 无法导入 Numba 时使用 NumPy 回退.
+- Numba 缓存编译产物而非计算结果.
 
 ## 源码地图
 
 | 组件 | 源码 |
 |---|---|
-| Numba 回撤内核 | [core.py](../core.py#L20-L100) |
-| NumPy 回退回撤 | [core.py](../core.py#L102-L152) |
-| maxdown 编排 | [core.py](../core.py#L154-L236) |
-| sharpe | [core.py](../core.py#L239-L308) |
-| effective | [core.py](../core.py#L311-L355) |
+| Numba 回撤内核 | [core.py](../core.py#L15-L95) |
+| maxdown 编排 | [core.py](../core.py#L98-L177) |
+| sharpe | [core.py](../core.py#L180-L249) |
+| effective | [core.py](../core.py#L252-L296) |
 | Series 访问器 | [main.py](../main.py#L16-L46) |
 | DataFrame 访问器 | [main.py](../main.py#L50-L85) |

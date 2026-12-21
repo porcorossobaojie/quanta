@@ -398,7 +398,7 @@ class main(meta):
         ret = getattr(flow, portfolio_type)(cls.trade.returns).f.tradestatus()
         ret = ret.rolling(future).mean().shift(window - future + 1)
         df = {i: ret.shift(i * window) for i in range(periods)}
-        df = pd.concat(df, axis=1).stack().mean(axis=1).unstack().reindex_like(ret).f.tradestatus()
+        df = pd.concat(df, axis=1).T.groupby(level=1).mean().T.reindex_like(ret).f.tradestatus()
         return df
 
     @classmethod
@@ -450,11 +450,11 @@ class main(meta):
         ret = flow.astock(cls.trade.returns).f.tradestatus()
         x = ret.gen.roll_weight(w)
         x = x * mv
-        mv = mv.f.label(industry_code).groupby(industry_code, axis=1).sum(min_count=1).f.expand()
-        mv = mv.groupby(cls.trade.astock_code, axis=1).sum(min_count=1)
+        mv = mv.f.label(industry_code).T.groupby(level=industry_code).sum(min_count=1).T.f.expand()
+        mv = mv.T.groupby(level=cls.trade.astock_code).sum(min_count=1).T
         i_mom = x.f.label(industry_code)
-        i_mom = i_mom.groupby(industry_code, axis=1).sum(min_count=1).f.expand()
-        i_mom = i_mom.groupby(cls.trade.astock_code, axis=1).sum(min_count=1)
+        i_mom = i_mom.T.groupby(level=industry_code).sum(min_count=1).T.f.expand()
+        i_mom = i_mom.T.groupby(level=cls.trade.astock_code).sum(min_count=1).T
         mom = (i_mom - x)
         if mv_rebalance:
             mom = mom / mv
@@ -654,7 +654,7 @@ class main(meta):
              },
             axis=1
         )
-        da = da.groupby(cls.trade.astock_code, axis=1).sum(min_count=1).fillna(0).f.tradestatus()
+        da = da.T.groupby(level=cls.trade.astock_code).sum(min_count=1).T.fillna(0).f.tradestatus()
         ta = flow.astock.finance(cls.finance.total_assets, periods=2, shift=4)
         tc = flow.astock.finance(cls.finance.cash_and_equity, periods=2, shift=4)
         # Compare exact adjacent quarters, not adjacent trading days.
@@ -673,7 +673,7 @@ class main(meta):
             },
             axis=1
         )
-        da = da.groupby(cls.trade.astock_code, axis=1).sum(min_count=1).fillna(0).f.tradestatus()
+        da = da.T.groupby(level=cls.trade.astock_code).sum(min_count=1).T.fillna(0).f.tradestatus()
         ni = flow.astock.finance(cls.finance.net_profit, shift=4, periods=1, quarter_adj=3).lag(0)
         cfo = flow.astock.finance(cls.finance.oper_cash, shift=4, periods=1, quarter_adj=3).lag(0)
         cfi = flow.astock.finance(cls.finance.inv_cash, shift=4, periods=1, quarter_adj=3).lag(0)

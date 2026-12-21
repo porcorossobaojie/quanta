@@ -245,7 +245,7 @@ def filtered(
             dic['statusable'] = enstatus(periods=periods, min_periods=min_periods)
     count = len(dic)
     dic = pd.concat(dic, axis=1)
-    dic = dic.groupby(dic.columns.names[1:], axis=1).sum().astype(int)
+    dic = dic.T.groupby(level=list(range(1, dic.columns.nlevels))).sum().T.astype(int)
     dic = dic >= count
     return dic
 
@@ -332,7 +332,7 @@ def label(
     if df is None:
         x = __instance__.get(portfolio_type).multilize(code)
     else:
-        x = df.stack().to_frame(code if code is not None else 'other_code')
+        x = df.stack().dropna().to_frame(code if code is not None else 'other_code')
         x['temp_value'] = 1
         x = x.set_index(x.columns[0], append=True)['temp_value'].unstack(x.index.names[0]).T
         if x.columns.names[0] in [col_info.astock_code, col_info.afund_code]:
@@ -653,7 +653,7 @@ def merge(
     if detail:
         return factors_dict
     else:
-        factors_merged = pd.concat(factors_dict, axis=1).groupby(factors[0].columns.name, axis=1).mean()
+        factors_merged = pd.concat(factors_dict, axis=1).T.groupby(level=1).mean().T
         return factors_merged
 
 def port(
@@ -1404,12 +1404,13 @@ def concept(
     x = df_obj.f.label(label, label_df, portfolio_type)
     if w is not None:
         w = w.f.label(label, label_df, portfolio_type)
-        x = (x * w).groupby(x.columns.names[0], axis=1).apply(how) / w.groupby(w.columns.names[0], axis=1).apply(how)
+        numerator = (x * w).T.groupby(level=0).agg(how)
+        x = (numerator / w.T.groupby(level=0).agg(how)).T
     else:
-        x = x.groupby(x.columns.names[0], axis=1).apply(how)
+        x = x.T.groupby(level=0).agg(how).T
     if expand:
         x = x.f.expand()
-        x = x.groupby(x.columns.names[1], axis=1).mean()
+        x = x.T.groupby(level=1).mean().T
     return x
 
 def expose(

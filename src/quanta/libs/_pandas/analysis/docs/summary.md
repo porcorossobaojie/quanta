@@ -16,8 +16,7 @@ both sharpe accessors default to `False`.
 Design points:
 - `core.py` owns the calculations. `main.py` only registers accessors and
   forwards arguments.
-- `maxdown` uses a Numba kernel for the default runtime path and a NumPy
-  fallback when Numba is unavailable.
+- `maxdown` uses a Numba kernel.
 - `maxdown` returns a five-row named DataFrame; `sharpe` and `effective`
   return Series.
 
@@ -37,5 +36,5 @@ maxdown 默认 `False`. 核心 sharpe 默认 `True`; 两个 sharpe 访问器默�
 
 设计要点:
 - `core.py` 负责计算. `main.py` 只注册访问器并转发参数.
-- `maxdown` 默认走 Numba 内核, 无 Numba 时走 NumPy 回退实现.
+- `maxdown` 使用 Numba 内核.
 - `maxdown` 返回五行命名 DataFrame; `sharpe` 和 `effective` 返回 Series.

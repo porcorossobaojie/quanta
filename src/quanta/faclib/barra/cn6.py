@@ -34,7 +34,7 @@ class main():
         """Compute the weighted sum without returning it | 计算子因子加权和, 当前未返回计算结果"""
         df = {i:getattr(cls, i)() * j for i,j in dic.items()}
         df = pd.concat(df, axis=1)
-        df = df.groupby(df.columns.get_level_values(1), axis=1).sum(min_count=len(dic))
+        df = df.T.groupby(level=1).sum(min_count=len(dic)).T
 
     @classmethod
     @doc_inherit(meta.size)

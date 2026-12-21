@@ -369,7 +369,7 @@ class main():
         if value_column is None:
             df = self(column)
             if not df.index.duplicated().any():
-                df = df.stack()
+                df = df.stack().dropna()
             df = df.to_frame(column)
             df['temp_value'] = 1
         else:
@@ -418,10 +418,10 @@ class main():
             today = pd.to_datetime(pd.Timestamp.today().date())
             info = self([config.listing.astock_listing_date, config.listing.astock_delisting_date]).clip(upper=today)
             df = info.set_index(config.listing.astock_delisting_date, append=True)[config.listing.astock_listing_date].unstack(0)
-            df = df.reindex(pd.date_range(df.index.min(), df.index.max(), freq='d')).bfill().dropna(how='all', axis=1)
+            df = df.reindex(pd.date_range(df.index.min(), df.index.max(), freq='D')).bfill().dropna(how='all', axis=1)
             df.index = df.index + pd.Timedelta(meta_table.time_bias)
             df = df.reindex(calendar(df.index[0]).trade_days)
-            x = df.sub(df.index, axis=0).astype('int64') / (3600 * 24 * 1e9)
+            x = df.sub(df.index, axis=0) / pd.Timedelta(days=1)
             x = (x[x < 0] * -1)
             x = x[x.notnull().cumsum() == 1]
             x1 = x.ffill().notnull().cumsum() - 1
@@ -636,11 +636,11 @@ class main():
         df = self([config.listing.afund_listing_date, config.listing.afund_delisting_date, column])
         df[[config.listing.afund_listing_date, config.listing.afund_delisting_date]] = df[[config.listing.afund_listing_date, config.listing.afund_delisting_date]].fillna(pd.to_datetime(pd.Timestamp.today().date()))
         df = df.set_index(config.listing.afund_delisting_date, append=True).unstack(0)
-        df = df.reindex(pd.date_range(df.index.min(), df.index.max(), freq='d')).bfill().dropna(how='all', axis=1)
+        df = df.reindex(pd.date_range(df.index.min(), df.index.max(), freq='D')).bfill().dropna(how='all', axis=1)
         df.index = df.index + pd.Timedelta(meta_table.time_bias)
         df = df.reindex(meta_table.calendar.trade_days)
         be_list = df[config.listing.afund_listing_date].loc[meta_table.start_date:]
-        be_list = be_list[be_list.sub(be_list.index, axis=0).astype('int64') <= 0].notnull().cumsum().sort_index(axis=1)
+        be_list = be_list[be_list.le(be_list.index, axis=0)].notnull().cumsum().sort_index(axis=1)
         traced_index = df[column].loc[meta_table.start_date:][be_list > 0].sort_index(axis=1)
         traced_index.columns.name = column
         return {'be_list': be_list, 'traced_index':traced_index}
