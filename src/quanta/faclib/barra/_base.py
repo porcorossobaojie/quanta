@@ -641,7 +641,7 @@ class main(meta):
     @classmethod
     def variation_in_cashflow(cls, periods: int = 20) -> pd.DataFrame:
         """Calculate variation to cash flow. | 计算现金流变异."""
-        df = cls._variation(cls.finance.net_cashflow, periods, None)
+        df = cls._variation(cls.finance.net_cashflow, periods, 3)
         return df
 
     @classmethod
