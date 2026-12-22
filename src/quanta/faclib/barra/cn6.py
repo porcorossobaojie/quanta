@@ -31,7 +31,7 @@ class main():
 
     @classmethod
     def _group(cls, dic: Dict[str, float]) -> pd.DataFrame:
-        """Compute the weighted sum without returning it | 计算子因子加权和, 当前未返回计算结果"""
+        """Compute the weighted sum | 计算子因子加权和, 返回计算结果"""
         df = {i:getattr(cls, i)() * j for i,j in dic.items()}
         df = pd.concat(df, axis=1)
         df = df.T.groupby(level=1).sum(min_count=len(dic)).T

@@ -35,9 +35,7 @@ def z(
         Rolling window size. If None, uses full-sample mean and std along axis 0.
     min_periods : Optional[int]
         Minimum observations for the rolling window. None uses periods // 4.
-        If this argument is not None, the current implementation uses periods
-        as the rolling min_periods and ignores its value. Ignored when periods
-        is None.
+        Ignored when periods is None.
 
     Returns
     -------
@@ -55,8 +53,7 @@ def z(
         滚动窗口大小. 如果为 None, 则沿轴 0 使用全样本均值和标准差.
     min_periods : Optional[int]
         滚动窗口所需的最小观测数. None 时使用 periods // 4.
-        该参数不为 None 时, 当前实现会把 periods 作为滚动 min_periods,
-        忽略传入值. periods 为 None 时忽略该参数.
+        periods 为 None 时忽略该参数.
 
     返回
     ----
@@ -67,7 +64,10 @@ def z(
     if periods is None:
         return (df_obj - df_obj.mean()) / df_obj.std()
     else:
-        x = df_obj.rolling(periods, min_periods=(periods // 4) if min_periods is None else periods)
+        x = df_obj.rolling(
+            periods,
+            min_periods=(periods // 4) if min_periods is None else min_periods
+        )
         return (df_obj - x.mean()) / x.std()
 
 def standard(

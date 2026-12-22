@@ -245,7 +245,13 @@ class flow_extra():
         tradestatus: bool = True,
         portfolio_type: Optional[str] = None
     ) -> pd.Series:
-        x = self.ic(listing_limit, drop_st, tradestatus, portfolio_type)
+        x = self.ic(
+            shift=1,
+            listing_limit=listing_limit,
+            drop_st=drop_st,
+            tradestatus=tradestatus,
+            portfolio_type=portfolio_type
+        )
         return ir(x)
 
     @doc_inherit(port)
