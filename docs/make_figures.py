@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
-Builds every image used by README.md.
+Builds every image used by README.md. Use --diagrams for the standalone illustrations.
 
-All numbers come from the local DuckDB store configured in `.env/libs.yaml`,
+Market-data charts use the local DuckDB store configured in `.env/libs.yaml`,
 so the figures are reproducible results rather than decoration.  The heavy
 part is cached in `docs/.figure_cache`.
 
@@ -11,7 +11,7 @@ part is cached in `docs/.figure_cache`.
 -----------------------------------------------------------------------------
 生成 README 所使用的全部图片.
 
-所有数字均取自 `.env/libs.yaml` 配置的本机 DuckDB 数据库, 因此图片是可复现的
+市场数据图表取自 `.env/libs.yaml` 配置的本机 DuckDB 数据库, 因此图片是可复现的
 结果而不是装饰. 较重的计算缓存在 `docs/.figure_cache`.
 
     python docs/make_figures.py            # 计算 + 渲染
@@ -375,152 +375,9 @@ def load_extra(render_only=False):
 
 
 # ================================================================== banner ==
-def fig_banner(art, extra):
-    fig = plt.figure(figsize=(15.6, 5.3))
-    ax = fig.add_axes([0, 0, 1, 1])
-    ax.set_xlim(0, 100)
-    ax.set_ylim(0, 100)
-    ax.axis('off')
-
-    grad = np.linspace(0, 1, 256).reshape(1, -1)
-    ax.imshow(grad, extent=[0, 100, 0, 100], aspect='auto',
-              cmap=matplotlib.colors.LinearSegmentedColormap.from_list(
-                  'bg', ['#080e17', '#101d2c', '#16283a']), zorder=0)
-
-    gx, gy = np.meshgrid(np.arange(2, 100, 3.0), np.arange(2, 100, 3.0))
-    ax.scatter(gx.ravel(), gy.ravel(), s=1.2, color='#2f4a66', alpha=0.55, zorder=1)
-
-    ax.add_patch(Rectangle((6, 62.5), 0.55, 24, color=TEAL, zorder=3))
-    ax.text(8.4, 78, 'quanta', fontsize=74, color='white', fontweight='bold',
-            fontfamily=EN, va='center', zorder=4,
-            path_effects=[pe.withStroke(linewidth=0.1, foreground='white')])
-    ax.text(9.0, 66.5, 'a local-first quantitative research framework',
-            fontsize=17.5, color='#8fb3d9', fontfamily=EN, va='center', zorder=4)
-    ax.text(9.0, 59.0, '本地优先的量化研究框架 · 从数据同步到因子研究, 再到实盘委托单, 一条链走完',
-            fontsize=13.5, color='#7d94ad', fontfamily=CN, va='center', zorder=4)
-
-    stats = [
-        (f'{art["meta"]["tables"]}', 'tables in local DuckDB'),
-        (f'{art["meta"]["stocks"]:,}', 'A-share codes'),
-        (f'{art["meta"]["days"]:,}', 'trading days 2014-2026'),
-        ('0.9.0', 'python >= 3.11'),
-    ]
-    for i, (big, small) in enumerate(stats):
-        x = 8.6 + i * 15.2
-        ax.text(x, 44.5, big, fontsize=21, color=TEAL, fontweight='bold',
-                fontfamily=EN, va='center', zorder=4)
-        ax.text(x, 38.4, small, fontsize=9.4, color='#8ea3b8', fontfamily=EN,
-                va='center', zorder=4)
-
-    chips = ['pandas accessor', 'DuckDB', 'JQData', 'Numba', 'Barra CN6 / US4',
-             'research -> order -> settle']
-    x = 8.4
-    for c in chips:
-        w = 2.05 + 0.72 * len(c)
-        rounded(ax, x, 17.5, w, 7.6, '#17324a', ec='#2c5273', lw=0.9, r=3.6, z=3)
-        ax.text(x + w / 2, 21.3, c, fontsize=9.6, color='#a9c6e2', ha='center',
-                va='center', fontfamily=EN, zorder=4)
-        x += w + 1.3
-
-    layers = [('flow  ·  df.f', '#1d4f52'), ('gen / stats / rollings', '#20505c'),
-              ('data  ·  faclib', '#24506b'), ('DuckDB  ·  JQData', '#284a76')]
-    for i, (label, color) in enumerate(layers):
-        y = 64.5 - i * 13.2
-        rounded(ax, 72.5, y, 21.5, 10.6, color, ec='#3f6f96', lw=0.8, r=1.6, alpha=0.92, z=3)
-        ax.text(83.2, y + 5.3, label, fontsize=10.2, color='#cfe2f3', ha='center',
-                va='center', fontfamily=EN, zorder=4)
-    ax.annotate('', xy=(72.2, 30.5), xytext=(72.2, 82),
-                arrowprops=dict(arrowstyle='-|>', color='#3f6f96', lw=1.4), zorder=3)
-    ax.text(70.4, 56, 'one call,\nfull stack', fontsize=9.6, color='#7d94ad', ha='right',
-            va='center', fontfamily=EN, zorder=4)
-
-    save(fig, 'banner.png', pad=0)
 
 
 # ============================================================ architecture ==
-def fig_architecture(art, extra):
-    layers = [
-        dict(color='#eef6f5', edge=TEAL, tag='research surface',
-             title='quanta.flow  ·  DataFrame.f',
-             chips=['astock("close_adj")', 'flow.astock.help("revenue")', 'filtered()',
-                    'index_members("300")', 'label("swl1_code")', 'ic() · ir() · trend()',
-                    'port() · test()', 'expose() · concept() · at()']),
-        dict(color='#f2f1fb', edge=VIOLET, tag='analytical accessors',
-             title='DataFrame.gen · rollings · stats · analysis',
-             chips=['.gen.group()', '.gen.portfolio()', '.gen.weight()', '.gen.cut() · d_cut()',
-                    '.rollings(21).max(3).mean()', '.rollings(w).ts_rank()',
-                    '.stats.standard()', '.stats.neutral()', '.stats.OLS()',
-                    '.analysis.sharpe()', '.analysis.maxdown()', '.db.write()']),
-        dict(color='#fdf3ec', edge=AMBER, tag='factors & execution',
-             title='faclib.barra (CN6 / US4)  ·  strategies.meta  ·  trade.account',
-             chips=['size · bm · beta', 'hsigma · dastd · cmra', 'turnover x4', 'momentum x4',
-                    'quality x10', 'value / growth / dividend', 'pool() -> ranker()',
-                    'ensell() -> enbuy()', 'rebalance() -> signal() -> write()',
-                    'pd.f.Series: weight / share / assets', 'pd.f.chain: step backtest']),
-        dict(color='#eef3fd', edge=BLUE, tag='data pipelines',
-             title='quanta.data  ·  quanta.mins',
-             chips=['daily()', 'minute()', 'research_report()', 'dt_table (by trade date)',
-                    'id_table (by security id)', 'meta / _common mixin',
-                    'YTD -> single quarter']),
-        dict(color='#f3f4f7', edge=SLATE, tag='storage & config',
-             title='libs.db (engine facade)  ·  config/*.yaml + .env override',
-             chips=['DuckDB (local / parquet)', 'MySQL (multi-user)', 'settings("libs")',
-                    'libs.yaml · data.yaml · flow.yaml · factors.yaml · trade.yaml']),
-    ]
-
-    CHAR, PAD, GAPX, GAPY, CHIPH = 0.545, 1.25, 1.0, 1.35, 2.6
-    for L in layers:
-        rows, cur, cx = [], [], 6.0
-        for c in L['chips']:
-            w = PAD + CHAR * len(c)
-            if cx + w > 94.0 and cur:
-                rows.append(cur)
-                cur, cx = [], 6.0
-            cur.append((c, cx, w))
-            cx += w + GAPX
-        rows.append(cur)
-        L['rows'] = rows
-        L['h'] = 7.6 + len(rows) * (CHIPH + GAPY)
-
-    gap = 3.4
-    total = sum(L['h'] for L in layers) + gap * (len(layers) - 1)
-
-    fig = plt.figure(figsize=(12.8, total / 100 * 12.8 * 0.98 + 0.9))
-    ax = fig.add_axes([0, 0, 1, 1])
-    ax.set_xlim(0, 100)
-    ax.set_ylim(-1.5, total + 12.0)
-    ax.axis('off')
-
-    ax.text(4, total + 9.4, 'How the stack fits together', fontsize=19, color=INK,
-            fontweight='bold', fontfamily=EN, va='center')
-    ax.text(4, total + 4.0, '每一层都能单独使用: 有 config 就能读库, 有一个宽表就能做因子研究, 有一个策略类就能出委托单',
-            fontsize=10.2, color=MUTED, fontfamily=CN, va='center')
-
-    y_top = total
-    for L in layers:
-        h = L['h']
-        y = y_top - h
-        rounded(ax, 4, y, 91, h, L['color'], ec=L['edge'], lw=1.4, r=0.8)
-        ax.text(5.8, y_top - 2.7, L['tag'].upper(), fontsize=8.3, color=L['edge'],
-                fontweight='bold', fontfamily=EN, va='center')
-        ax.text(5.8, y_top - 5.9, L['title'], fontsize=11.6, color=INK,
-                fontweight='bold', fontfamily=EN, va='center')
-        ry = y_top - 7.9 - CHIPH
-        for row in L['rows']:
-            for c, cx, w in row:
-                rounded(ax, cx, ry, w, CHIPH, 'white', ec=L['edge'], lw=0.8,
-                        r=1.2, alpha=0.96, z=3)
-                ax.text(cx + w / 2, ry + CHIPH / 2, c, fontsize=7.5, color='#33404f',
-                        ha='center', va='center', fontfamily=MONO, zorder=4)
-            ry -= CHIPH + GAPY
-        y_top = y - gap
-
-    ax.annotate('', xy=(2.2, total - 1.0), xytext=(2.2, gap + 1.0),
-                arrowprops=dict(arrowstyle='-|>', color=TEAL, lw=1.6))
-    ax.text(0.9, total / 2, 'requests flow up  ·  data flows down', rotation=90,
-            fontsize=8.6, color=TEAL, ha='right', va='center', fontfamily=EN)
-
-    save(fig, 'architecture.png', pad=0.14)
 
 
 # =============================================================== inventory ==
@@ -796,90 +653,6 @@ def fig_workflow(art, extra):
     save(fig, 'workflow.png', pad=0.1)
 
 # ============================================================ api map ======
-def fig_api_map(art, extra):
-    cards = [
-        ('pandas · gen', 'df.gen', [
-            'group(rule, order)', 'portfolio(returns, weight, shift)',
-            'weight(w_df, pct)', 'cut(right=40)',
-            'd_cut(count, max_count, delay)', 'roll_weight(array)',
-            'peaks(periods, top, bottom, median)'], TEAL),
-        ('pandas · rollings', 'df.rollings(w)', [
-            'max(n).mean() / .std() / .sum()', 'max(n).apply(func)',
-            'max(n).values', 'min(n).mean() / .std() / ...',
-            'ts_rank(pct=True)'], VIOLET),
-        ('pandas · stats', 'df.stats', [
-            'standard(method, rank, axis)', 'z(periods)',
-            'const(columns, prefix)', 'OLS(roll=..., returns=...)',
-            'neutral(resid=True, **factors)', 'expose(*xs, limit)'], '#6b5bd2'),
-        ('pandas · analysis / tools / db', 'df.analysis · tools · db', [
-            'sharpe(iscumprod, periods) · maxdown(iscumprod)', 'effective()',
-            'log(bias_adj) · shift(n)', 'fillna(fill_list) · array_roll(w)',
-            'write(table) · write_parquet(path)'], BLUE),
-        ('quanta.flow · data', 'flow.astock / afund / aindex', [
-            '__call__(columns, end, quarter_adj, quarter_diff)',
-            'finance(column, quarter_adj, quarter_diff)',
-            'help(key) · _help', 'multilize(column, value_column)',
-            'listing(limit) · not_st(value)', 'code_standard() · traced_index()'], TEAL),
-        ('DataFrame.f · universe', 'f accessor', [
-            'listing(limit) · not_st(value)', 'tradestatus(periods) · filtered(...)',
-            'index_members(code, invert)', 'label(code) · expand()',
-            'info(column)', 'at(start, end, head)'], AMBER),
-        ('DataFrame.f · signal', 'f accessor', [
-            'ic(shift) · ir() · trend(periods)', 'event(periods, mask=...)',
-            'port(ret) · test(shift) · chain(cash)',
-            'corr(others) · expose(**factors)',
-            'concept(label, how, expand)',
-            'Series.f: info · day_shift · ic_predict'], PINK),
-        ('execution & library', 'faclib · cap · account', [
-            'barra.cn6.<39 factors>() · us4.<10 factors>',
-            'cn6.summary() · merge(key) · neutral()',
-            'tech.rsi(ret, periods)',
-            'pd.f.Series / unit / chain / merge / industry',
-            'meta.pool()->write() · account.settle()'], SLATE),
-    ]
-
-    COLS, GAP_X, GAP_Y = 4, 2.0, 2.2
-    CARD_W = (100 - 4 - GAP_X * (COLS - 1)) / COLS
-    LINE_H = 2.05
-    rows = [cards[i:i + COLS] for i in range(0, len(cards), COLS)]
-    heights = [[6.8 + len(c[2]) * LINE_H + 1.4 for c in row] for row in rows]
-    total = sum(max(h) for h in heights) + GAP_Y * (len(rows) - 1)
-
-    fig = plt.figure(figsize=(15.6, total / 100 * 15.6 * 1.02 + 0.6))
-    ax = fig.add_axes([0, 0, 1, 1])
-    ax.set_xlim(0, 100)
-    ax.set_ylim(0, total + 9)
-    ax.axis('off')
-    ax.text(2, total + 6.6, 'Selected APIs', fontsize=19, color=INK,
-            fontweight='bold', fontfamily=EN, va='center')
-    ax.text(2, total + 2.2, '上排: pandas 分析与存储接口    下排: 本地数据、股票池、因子与交易接口',
-            fontsize=10, color=MUTED, fontfamily=CN, va='center')
-
-    y_top = total
-    for row, h_row in zip(rows, heights):
-        h = max(h_row)
-        x = 2
-        for card, ch in zip(row, h_row):
-            title, sub, lines, color = card
-            ax.add_patch(FancyBboxPatch((x, y_top - h), CARD_W, h - 1.2,
-                                        boxstyle='round,pad=0,rounding_size=0.5',
-                                        facecolor='white', edgecolor=color, lw=1.3, zorder=2))
-            ax.add_patch(FancyBboxPatch((x, y_top - 4.4), CARD_W, 3.2,
-                                        boxstyle='round,pad=0,rounding_size=0.5',
-                                        facecolor=color, edgecolor='none', alpha=0.13, zorder=2))
-            ax.text(x + 1.2, y_top - 2.8, title, fontsize=10.2, color=color,
-                    fontweight='bold', fontfamily=EN, va='center', zorder=3)
-            ax.text(x + 1.2, y_top - 6.0, sub, fontsize=7.8, color=MUTED,
-                    fontfamily=MONO, va='center', zorder=3)
-            ly = y_top - 8.6
-            for line in lines:
-                ax.text(x + 1.4, ly, line, fontsize=7.7, color='#33404f',
-                        fontfamily=MONO, va='center', zorder=3)
-                ly -= LINE_H
-            x += CARD_W + GAP_X
-        y_top -= h + GAP_Y
-
-    save(fig, 'api_map.png', pad=0.12)
 
 
 # ========================================================= gen family ======
@@ -1117,14 +890,106 @@ def fig_engines(art, extra):
     save(fig, 'engines.png')
 
 
+def _diagram(zh, title, subtitle):
+    fig, ax = plt.subplots(figsize=(12, 4.25))
+    fig.subplots_adjust(0, 0, 1, 1)
+    ax.set(xlim=(0, 120), ylim=(0, 42.5))
+    ax.axis('off')
+
+    def label(x, y, text, size=11, color=INK, bold=False, align='left'):
+        ax.text(x, y, text, va='center', ha=align, fontsize=size, color=color,
+                fontfamily=CN if zh else EN, fontweight='bold' if bold else 'normal')
+
+    label(2, 39, title, 17, bold=True)
+    label(2, 34.5, subtitle, 11, MUTED)
+    return fig, ax, label
+
+
+
+
+def fig_dependencies(art=None, extra=None):
+    """Caller-to-dependency network. The two hubs share no implied execution order."""
+    from matplotlib.patches import FancyArrowPatch, FancyBboxPatch
+    nodes = {
+        'strategies': (35, 56), 'faclib': (15, 42), 'trade': (55, 56), 'flow': (35, 30),
+        '.stats': (12, 23), '.gen': (28, 10), '.tools': (9, 10),
+        'libs/db': (75, 30), 'config': (80, 56), 'utils': (101, 45),
+        'data': (105, 25), 'mins': (93, 10), 'DataFrame.db': (65, 10),
+    }
+    edges = {
+        'strategies': ['trade', 'faclib', 'flow'], 'trade': ['flow', 'config'],
+        'faclib': ['flow'], 'flow': ['.stats', '.gen', 'libs/db'], '.gen': ['.tools'],
+        'libs/db': ['config', 'utils'], 'utils': ['config'],
+        'data': ['libs/db'], 'mins': ['libs/db'], 'DataFrame.db': ['libs/db'],
+    }
+    fig, ax = plt.subplots(figsize=(12, 6.2))
+    fig.subplots_adjust(0, 0, 1, 1)
+    ax.set(xlim=(0, 116), ylim=(3, 64))
+    ax.axis('off')
+    boxes = {}
+    for name, (x, y) in nodes.items():
+        hub = name in ('flow', 'libs/db')
+        color = TEAL if x <= 55 else BLUE
+        w = 18 if name == 'DataFrame.db' else 15
+        boxes[name] = FancyBboxPatch((x-w/2, y-3), w, 6, boxstyle='round,pad=0.1,rounding_size=1.5',
+                                     facecolor=color if hub else ('#e8f7f5' if x <= 55 else '#edf3ff'),
+                                     edgecolor=color, lw=1)
+        ax.add_patch(boxes[name])
+        ax.text(x, y, name, fontfamily=MONO, fontsize=13, color='white' if hub else INK,
+                va='center', ha='center', fontweight='bold')
+    def arrow(a, b, conditional=False):
+        ax.add_patch(FancyArrowPatch(nodes[a], nodes[b], patchA=boxes[a], patchB=boxes[b],
+                     connectionstyle='arc3,rad=-0.34' if conditional else 'arc3,rad=0',
+                     arrowstyle='-|>', mutation_scale=15, lw=1.6, shrinkA=2, shrinkB=3,
+                     color=AMBER if conditional else SLATE, linestyle='--' if conditional else '-'))
+    for a, targets in edges.items():
+        for b in targets:
+            arrow(a, b)
+    arrow('flow', 'faclib', True)
+    ax.text(15, 30.5, '.f.expose()', fontfamily=MONO, fontsize=11, color=AMBER, ha='center')
+    save(fig, 'module_dependencies.png', pad=.05)
+
+
+
+
+def fig_pit_timeline(art=None, extra=None):
+    # Illustrative disclosures, not a security from the local store.
+    for zh in (False, True):
+        fig, ax, label = _diagram(zh,
+            '二季度单季利润：公告与修订生效时间' if zh else 'Q2 profit: disclosure and revision dates',
+            '模拟披露  /  2024 年 8 月  /  一季度利润 100 万元  /  每列为一个交易日' if zh else
+            'Illustrative filings  /  August 2024  /  Q1 profit: 100  /  Amounts in CNY 10,000  /  One column per trading day')
+        dates = ['08/20', '08/21', '08/22', '08/23', '08/26']
+        events = (['半年报公告', '首次生效', '', '更正公告', '更正生效'] if zh else
+                  ['H1 published', 'First effective day', '', 'Revision filed', 'Revision effective'])
+        amounts = ['', '230 − 100', '230 − 100', '230 − 100', '250 − 100']
+        for i, (date, event, formula) in enumerate(zip(dates, events, amounts)):
+            x = 13 + i * 23.5
+            color = AMBER if i in (0, 3) else TEAL
+            label(x, 28, event, 11, color, True, 'center')
+            ax.plot([x - 11, x + 11], [24, 24], color=GRID, lw=2)
+            ax.scatter(x, 24, s=58, color=color if event else MUTED, zorder=3)
+            label(x, 20.5, date, 11, INK, True, 'center')
+            rounded(ax, x - 11, 2, 22, 15, ['#f1f4f8', '#e8f7f5', '#edf3ff'][0 if not i else 2 if i == 4 else 1], r=1)
+            label(x, 12, ['NaN', '130', '130', '130', '150'][i], 18,
+                  MUTED if not i else BLUE if i == 4 else TEAL, True, 'center')
+            label(x, 6, formula or ('尚不可见' if zh else 'Not yet visible'), 11, MUTED, align='center')
+        save(fig, 'pit_timeline_zh.png' if zh else 'pit_timeline.png', pad=.08)
+
+
 # ==================================================================== main ==
-FIGS = [fig_banner, fig_architecture, fig_inventory, fig_zoo, fig_deciles,
+DIAGRAMS = [fig_pit_timeline, fig_dependencies]
+FIGS = [*DIAGRAMS, fig_inventory, fig_zoo, fig_deciles,
         fig_neutral, fig_backtest, fig_workflow,
-        fig_api_map, fig_gen_family, fig_roll_family, fig_stats_family,
+        fig_gen_family, fig_roll_family, fig_stats_family,
         fig_funnel, fig_engines]
 
 
 def main():
+    if '--diagrams' in sys.argv:
+        for fn in DIAGRAMS:
+            fn()
+        return
     render_only = '--render' in sys.argv
     t = time.time()
     art = load_artifacts(render_only=render_only)

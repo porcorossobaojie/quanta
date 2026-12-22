@@ -1,0 +1,26 @@
+{
+  "field": "income-net_profit",
+  "options": {
+    "quarter_adj": 3,
+    "quarter_diff": 1,
+    "periods": 4,
+    "missing_policy": "strict"
+  },
+  "input_rows": 269489,
+  "shape": [
+    3153,
+    5538
+  ],
+  "start": "2014-01-02",
+  "end": "2026-12-21",
+  "samples_ms": [
+    60.9065,
+    64.0548,
+    65.9475,
+    60.3739,
+    63.0306
+  ],
+  "median_ms": 63.0306,
+  "numba_threads": 4,
+  "threading_layer": "tbb"
+}

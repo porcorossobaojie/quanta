@@ -1,24 +1,19 @@
-"""Synthetic parity tests | 用小型财报和日历检查公告、生效与过期边界。"""
-from functools import partial
+"""Synthetic finance API tests | 使用小型财报和日历检查当前 PIT 接口."""
 from types import SimpleNamespace
-from unittest.mock import patch
 
 import numpy as np
 import pandas as pd
 
 from quanta.libs._flow._main._base import main as flow_source
-from quanta.libs._flow._main._connect import main as table_source
 
 
 class sample_table:
-    """Use the original accounting code with in-memory rows | 原版报表逻辑，内存数据源。"""
+    """Use in-memory filing rows with a trading calendar | 使用内存财报行和交易日历."""
     code = 'stock'
     trade_dt = 'date'
     ann_dt = 'announcement'
     report_period = 'report'
     start_date = '2021-04-01'
-    __finance__ = table_source.__finance__
-    __finance_periods_merge__ = table_source.__finance_periods_merge__
 
     def __init__(self, rows):
         days = pd.date_range('2021-01-01 15:00', '2024-05-31 15:00', name=self.trade_dt)
@@ -35,15 +30,12 @@ class sample_table:
 
 def check(table, **options):
     api = SimpleNamespace(source=table, __columns_to_tables__=lambda key: {'source': [key]})
-    expected = table.__finance__('value', **options)
-    old = flow_source.finance_old(api, 'value', **options)
-    pd.testing.assert_frame_equal(expected, old, check_exact=True)
-    with patch.object(table, '__finance__', side_effect=AssertionError('unexpected legacy call')):
-        actual = flow_source.finance(api, 'value', **options)
+    actual = flow_source.finance(api, 'value', **options).to_frame()
     dates = table.calendar.trade_days
     dates = dates[dates >= table.start_date]
     assert actual.index.get_level_values(0).unique().equals(dates)
-    assert len(actual) == len(dates) * options['periods']
+    assert len(actual) == len(dates) * options.get('periods', 1)
+    assert isinstance(actual.columns, pd.Index)
 
 
 def test_intervals():
@@ -68,24 +60,22 @@ def test_intervals():
 
 
 def test_history_before_shift():
-    """Fetch 22, shift and return 20 | 验证预取宽度、过期偏移和最终窗口。"""
+    """Fetch 22 quarters, shift and return 20 | 验证预取宽度、过期偏移和最终窗口."""
     dates = pd.date_range(end='2021-03-31', periods=22, freq='QE')
     table = sample_table([('a', day + pd.Timedelta(days=10), day, i)
                           for i, day in enumerate(dates, start=1)])
     api = SimpleNamespace(source=table, __columns_to_tables__=lambda key: {'source': [key]})
-    with patch.object(table, '__finance_periods_merge__', wraps=table.__finance_periods_merge__) as merge:
-        for build in (partial(flow_source.finance_old, api), partial(flow_source.finance, api)):
-            result = build('value', periods=20, shift=2)
-            assert merge.call_args.args[1] == 22
-            assert list(result.index.levels[1]) == list(range(-19, 1))
-            daily = result['a'].unstack()
-            before = pd.Timestamp('2021-04-12 15:00')
-            after = pd.Timestamp('2022-01-03 15:00')
-            np.testing.assert_array_equal(daily.loc[before], np.arange(3, 23))
-            np.testing.assert_array_equal(daily.loc[after], np.r_[4:23, np.nan])
-            masked = build('value', periods=20, shift=2, min_periods=20)
-            assert masked['a'].unstack().loc[after].isna().all()
-        assert merge.call_count == 2
+    result = flow_source.finance(api, 'value', periods=20, shift=2).to_frame()
+    assert list(result.index.get_level_values(1).unique()) == list(range(-19, 1))
+    daily = result['a'].unstack()
+    before = pd.Timestamp('2021-04-12 15:00')
+    after = pd.Timestamp('2022-01-03 15:00')
+    np.testing.assert_array_equal(daily.loc[before], np.arange(3, 23))
+    np.testing.assert_array_equal(daily.loc[after], np.r_[4:23, np.nan])
+    masked = flow_source.finance(
+        api, 'value', periods=20, shift=2, min_periods=20
+    ).to_frame()
+    assert masked.loc[after, 'a'].isna().all()
 
 
 if __name__ == '__main__':

@@ -17,7 +17,7 @@ def run(rows, **options):
     table = SimpleNamespace(code='stock', ann_dt='ann', report_period='period', trade_dt='date',
                             calendar=SimpleNamespace(trade_days=days), start_date=days[0],
                             __read_from_internal__=lambda name: raw)
-    return finance(table, 'amount', **options)
+    return finance(table, 'amount', **options).to_frame()
 
 
 def at(panel, date, stock='a'):

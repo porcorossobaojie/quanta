@@ -1,0 +1,225 @@
+{
+  "environment": {
+    "python": "3.13.9",
+    "os": "Windows-10-10.0.19045-SP0",
+    "cpu": "13th Gen Intel(R) Core(TM) i5-13600KF",
+    "logical_cpus": 20,
+    "ram_gib": 63.8,
+    "numpy": "2.3.5",
+    "pandas": "2.3.3",
+    "numba": "0.62.1",
+    "quanta": "0.9.0",
+    "active_numba_threads": 4,
+    "threading_layer": "tbb"
+  },
+  "seed": 20261220,
+  "numba_threads": 4,
+  "blas_threads": 1,
+  "small": false,
+  "repeats": 5,
+  "results": [
+    {
+      "case": "standard",
+      "shape": "3000 x 5500",
+      "first_ms": 397.5832,
+      "compile_ms": 0,
+      "samples_ms": {
+        "quanta": [
+          393.4775,
+          397.9149,
+          428.3553,
+          432.2886,
+          601.6021
+        ],
+        "reference": [
+          415.4973,
+          383.9102,
+          394.7725,
+          415.6104,
+          652.7833
+        ]
+      },
+      "median_ms": {
+        "quanta": 428.3553,
+        "reference": 415.4973
+      },
+      "ratio": 0.9699828623574869,
+      "max_abs_error": 0.0,
+      "quanta_process_peak_mib": 799.6
+    },
+    {
+      "case": "deciles",
+      "shape": "3000 x 5500",
+      "first_ms": 3017.897,
+      "compile_ms": 2527.5146,
+      "samples_ms": {
+        "quanta": [
+          412.0299,
+          392.2814,
+          386.6178,
+          383.1922,
+          369.2826
+        ],
+        "reference": [
+          2182.7793,
+          2210.018,
+          2092.5909,
+          2089.7275,
+          2080.2891
+        ]
+      },
+      "median_ms": {
+        "quanta": 386.6178,
+        "reference": 2092.5909
+      },
+      "ratio": 5.412557052468873,
+      "max_abs_error": 0.0,
+      "quanta_process_peak_mib": 754.2
+    },
+    {
+      "case": "portfolio",
+      "shape": "3000 x 5500",
+      "first_ms": 1709.4032,
+      "compile_ms": 1028.822,
+      "samples_ms": {
+        "quanta": [
+          512.9747,
+          466.3335,
+          446.2306,
+          553.3281,
+          546.3746
+        ],
+        "reference": [
+          185.8584,
+          175.4635,
+          356.9395,
+          329.5649,
+          313.6765
+        ]
+      },
+      "median_ms": {
+        "quanta": 512.9747,
+        "reference": 313.6765
+      },
+      "ratio": 0.6114853227654307,
+      "max_abs_error": 0.0,
+      "quanta_process_peak_mib": 1053.5
+    },
+    {
+      "case": "neutral",
+      "shape": "1500 x 5500 x 10",
+      "first_ms": 11478.7992,
+      "compile_ms": 10925.4369,
+      "samples_ms": {
+        "quanta": [
+          244.7416,
+          248.8621,
+          254.6573,
+          250.2416,
+          259.566
+        ],
+        "reference": [
+          1607.4843,
+          1651.2276,
+          1657.2763,
+          1633.8879,
+          1669.5861
+        ]
+      },
+      "median_ms": {
+        "quanta": 250.2416,
+        "reference": 1651.2276
+      },
+      "ratio": 6.5985335771510405,
+      "max_abs_error": 2.6645352591003757e-15,
+      "quanta_process_peak_mib": 1162.4
+    },
+    {
+      "case": "rolling",
+      "shape": "3000 x 1000 / 60",
+      "first_ms": 3084.7895,
+      "compile_ms": 2830.2061,
+      "samples_ms": {
+        "quanta": [
+          59.5055,
+          80.3466,
+          68.4379,
+          67.1947,
+          79.3252
+        ],
+        "reference": [
+          756.8067,
+          1396.6059,
+          1436.3095,
+          1437.2186,
+          1442.5247
+        ]
+      },
+      "median_ms": {
+        "quanta": 68.4379,
+        "reference": 1436.3095
+      },
+      "ratio": 20.987048112230212,
+      "max_abs_error": 1.1102230246251565e-14,
+      "quanta_process_peak_mib": 496.5
+    },
+    {
+      "case": "drawdown",
+      "shape": "3000 x 5500",
+      "first_ms": 537.2364,
+      "compile_ms": 149.4014,
+      "samples_ms": {
+        "quanta": [
+          188.3938,
+          188.1535,
+          189.8508,
+          264.2851,
+          254.2115
+        ],
+        "reference": [
+          767.9003,
+          769.0722,
+          739.4457,
+          1010.0318,
+          1010.3296
+        ]
+      },
+      "median_ms": {
+        "quanta": 189.8508,
+        "reference": 769.0722
+      },
+      "ratio": 4.050929466718076,
+      "max_abs_error": 0.0,
+      "quanta_process_peak_mib": 560.4
+    },
+    {
+      "case": "pit",
+      "shape": "16500 filings / 5500 stocks",
+      "first_ms": 5025.2668,
+      "compile_ms": 4784.0132,
+      "samples_ms": {
+        "quanta": [
+          3.9096,
+          4.8067,
+          14.1768,
+          5.494,
+          4.7617
+        ],
+        "reference": [
+          2.0399,
+          3.0188,
+          4.7298,
+          3.2586,
+          3.2136
+        ]
+      },
+      "median_ms": {
+        "quanta": 4.8067,
+        "reference": 3.2136
+      },
+      "ratio": 0.6685667921859072,
+      "max_abs_error": 0.0,
+      "quanta_process_peak_mib": 364.0
+    }
+  ]
+}
