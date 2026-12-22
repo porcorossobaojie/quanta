@@ -35,6 +35,7 @@ class main():
         df = {i:getattr(cls, i)() * j for i,j in dic.items()}
         df = pd.concat(df, axis=1)
         df = df.T.groupby(level=1).sum(min_count=len(dic)).T
+        return df
 
     @classmethod
     @doc_inherit(meta.size)
