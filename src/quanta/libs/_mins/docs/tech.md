@@ -87,19 +87,15 @@ The portfolio reader stores a lazy `window`, defaulting to 1:
 ```python
 @property
 def window(self) -> int:
-    if not hasattr(self, '_window'):
-        self._window = 1
-    return self._window
+    return self._window if hasattr(self, '_window') else get_options('mins.window')
 ```
 
 The setter propagates a new value to every table reader attached to the type:
 
 ```python
-if self.window != v:
-    for i in TABLE_DIC.get(self.portfolio_type).keys():
-        table_instance = getattr(self, i)
-        table_instance.window = v
-        setattr(self, i, table_instance)
+if v is not None and getattr(self, '_window', None) != v:
+    for table in TABLE_DIC[self.portfolio_type].values():
+        table.window = v
     self._window = v
 ```
 
@@ -154,19 +150,16 @@ SQL.
 ## Cache behavior
 
 Each table reader owns a `cachetools.LRUCache`. The `window` property is the cache
-capacity, initialized lazily to 1:
+capacity, initialized lazily from `mins.window` (default 1):
 
 ```python
 @property
 def window(self) -> int:
-    if not hasattr(self, '_internal_data'):
-        self._internal_data = LRUCache(1)
-        return 1
-    return self._internal_data.maxsize
+    return self.internal_data.maxsize
 
 @window.setter
 def window(self, v: int) -> None:
-    if (v is not None) & (v != self.window):
+    if v is not None and v != self.window:
         x = self.internal_data
         self._internal_data = LRUCache(v)
         self._internal_data.update(x)
@@ -174,7 +167,7 @@ def window(self, v: int) -> None:
 
 Unlike the custom FIFO utility cache, `cachetools.LRUCache` is recency-based.
 `start` and `end` inspect the initialized cache keys; `internal_data` and `window`
-create a one-entry cache if it does not yet exist. Accessing `start` or `end`
+create a cache sized by `mins.window` if it does not yet exist. Accessing `start` or `end`
 before cache initialization can therefore raise AttributeError; initialize the
 cache through `window` or a read call first.
 
@@ -361,19 +354,15 @@ self.portfolio_type = portfolio_type
 ```python
 @property
 def window(self) -> int:
-    if not hasattr(self, '_window'):
-        self._window = 1
-    return self._window
+    return self._window if hasattr(self, '_window') else get_options('mins.window')
 ```
 
 设置器把新值传播到该类型的所有表读取器:
 
 ```python
-if self.window != v:
-    for i in TABLE_DIC.get(self.portfolio_type).keys():
-        table_instance = getattr(self, i)
-        table_instance.window = v
-        setattr(self, i, table_instance)
+if v is not None and getattr(self, '_window', None) != v:
+    for table in TABLE_DIC[self.portfolio_type].values():
+        table.window = v
     self._window = v
 ```
 
@@ -424,19 +413,16 @@ Parquet 辅助方法, 不经过 SQL.
 ## 缓存行为
 
 每个表读取器拥有一个 `cachetools.LRUCache`. `window` 属性是缓存容量, 惰性创建时
-为 1:
+取 `mins.window`（默认 1）:
 
 ```python
 @property
 def window(self) -> int:
-    if not hasattr(self, '_internal_data'):
-        self._internal_data = LRUCache(1)
-        return 1
-    return self._internal_data.maxsize
+    return self.internal_data.maxsize
 
 @window.setter
 def window(self, v: int) -> None:
-    if (v is not None) & (v != self.window):
+    if v is not None and v != self.window:
         x = self.internal_data
         self._internal_data = LRUCache(v)
         self._internal_data.update(x)
@@ -444,7 +430,7 @@ def window(self, v: int) -> None:
 
 与工具层的自定义 FIFO 缓存不同, `cachetools.LRUCache` 按最近访问淘汰.
 `start`/`end` 检查已初始化缓存键; `internal_data`/`window` 在缓存不存在时创建
-容量为 1 的缓存. 在初始化前访问 `start`/`end` 可能抛出 AttributeError; 先通过
+容量为 `mins.window` 的缓存. 在初始化前访问 `start`/`end` 可能抛出 AttributeError; 先通过
 `window` 或读取调用初始化.
 
 `__read_from_internal__` 遍历请求日期, 命中用缓存帧, 未命中从 Parquet 读取:

@@ -12,7 +12,7 @@ from typing import Optional, Union, List, Dict, Any
 from ._connect import main as meta_table
 from . import _finance
 from ....config import settings
-from quanta.libs.utils import calendar
+from quanta.libs.utils import calendar, defaults
 
 table_info = settings('data').public_keys.recommend_settings
 config = settings('flow')
@@ -234,6 +234,7 @@ class main():
                     df.columns = df.columns.droplevel(i)
             return df
 
+    @defaults('flow.finance')
     def finance(
         self,
         column: str,
@@ -384,7 +385,7 @@ class main():
         return df
 
     @lru_cache(maxsize=8)
-    def _astock_listing(self, limit: int = 126) -> pd.DataFrame:
+    def _astock_listing(self, limit: int) -> pd.DataFrame:
         """
         =======================================================================
         Calculates A-stock listing status based on listing dates, delisting
@@ -438,7 +439,7 @@ class main():
         return x
 
     @lru_cache(maxsize=8)
-    def _afund_listing(self, limit: int = 126) -> pd.DataFrame:
+    def _afund_listing(self, limit: int) -> pd.DataFrame:
         """
         =======================================================================
         Calculates fund listing status based on listing history.
@@ -471,7 +472,7 @@ class main():
         return x
     
     @lru_cache(maxsize=8)
-    def _aindex_listing(self, limit: int = 126) -> pd.DataFrame:
+    def _aindex_listing(self, limit: int) -> pd.DataFrame:
         """Computes the listing mask for A-share indices | 计算 A 股指数的上市掩码"""
         x = self(config.trade_keys.returns)
         x = x.notnull().cumsum()
@@ -479,6 +480,7 @@ class main():
         return x
     
 
+    @defaults('flow.listing')
     def listing(self, limit: int = 126) -> pd.DataFrame:
         """
         =======================================================================
@@ -561,8 +563,9 @@ class main():
         x = pd.CategoricalIndex(renamed, name=columns.name)
         return x
 
+    @defaults('flow.not_st')
     @lru_cache(maxsize=1)
-    def not_st(self, value: int = 1) -> pd.DataFrame:
+    def not_st(self, value: Optional[int] = 1) -> pd.DataFrame:
         """
         =======================================================================
         Generates a boolean mask indicating assets that are not under
@@ -570,8 +573,8 @@ class main():
 
         Parameters
         ----------
-        value : int
-            Threshold for ST status codes. Default is 1.
+        value : int, optional
+            Default 1. None returns an all-True mask on the same axes.
 
         Returns
         -------
@@ -582,8 +585,8 @@ class main():
 
         参数
         ----
-        value : int
-            ST 状态码的阈值. 默认为 1.
+        value : int, optional
+            ST 阈值默认为 1。None 返回相同行列的全 True 掩码。
 
         返回
         ----
@@ -600,8 +603,9 @@ class main():
         df = df[df.isin(status.values())]
         df = df.loc[~df.index.duplicated(keep='last')].unstack(table_obj.code).sort_index(axis=1).sort_index()
         df = df.ffill().reindex(meta_table.calendar.calendar_days).ffill().reindex(meta_table.calendar.trade_days).loc[meta_table.start_date:]
-        df = df < value
-        return df
+        if value is None:
+            return pd.DataFrame(True, index=df.index, columns=df.columns)
+        return df < value
 
     @lru_cache(maxsize=2)
     def _traced_index(self, column: str = 'traced_index_name') -> pd.DataFrame:

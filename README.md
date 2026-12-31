@@ -67,6 +67,79 @@ Quanta exposes universe selection, signal lag, grouping and weights as research 
 
 Install with `python -m pip install python-quanta` and [configure local A-share prices and security status data](docs/guide.md#en-config). Without a local database, run `python examples/quickstart.py` from a checkout to verify grouping and return alignment on [synthetic data](examples/quickstart.py).
 
+#### Optional: Configure accessor defaults
+
+`qt` and `pd.f` share process-wide settings. This example saves the default group count, overrides it and restores the defaults.
+
+```python
+import quanta as qt
+
+rule = qt.get_options('gen.rule', default=True)
+qt.set_options({'gen.rule': 5})
+qt.set_options({'returns.shift': 2})
+assert qt.get_options('gen.rule') == 5
+assert qt.get_options('gen.rule', default=True) == rule
+qt.reset_options()
+assert qt.get_options('gen.rule') == rule
+```
+
+| API | Behavior |
+| --- | --- |
+| `qt.get_options(key=None, *, default=False)` | Omit the key for a dictionary copy. `default=True` reads the last merged YAML defaults. Unknown keys raise `KeyError`. |
+| `qt.set_options(values)` | Update only the supplied keys. An empty mapping does nothing. Invalid entries reject the entire update. |
+| `qt.reset_options()` | Clear runtime overrides without reading files. |
+| `qt.reload_options(path=None)` | Reread the template and project settings. A path replaces the project file for this load. Success clears overrides. Failure preserves the previous state. |
+
+`pd.f.options` and `pd.f.default_options` are read-only snapshots of current values and defaults. `pd.f` also exposes `set_options()`, `reset_options()` and `reload_options()`. Explicit arguments (including `None`) take precedence over runtime overrides, project settings and package defaults, in that order.
+
+- `gen.rule` sets the group count for `.gen.group()`, `.gen.group_return()` and `.f.port()`. Pass custom boundaries at the call site.
+- `returns.shift` and `returns.fillna` affect IC, IR and group returns. `flow.test.shift` controls `.f.test()` separately. A positive `returns.weight_shift` requires weights.
+- Only interfaces bound to these settings use them. Standalone numerical functions retain their defaults. See [options.yaml](src/quanta/config/options.yaml) for constraints.
+
+Quanta reads `.env/options.yaml` on import. Include only the values you want to override. After editing the file, call `qt.reload_options()`:
+
+```yaml
+gen:
+    rule: 5
+returns:
+    shift: 2
+stats:
+    neutral:
+        l2: 0
+flow:
+    listing: {limit: 126}
+    not_st: {value: 1}
+    filtered: {tradestatus: true}
+    tradestatus: {periods: 126, min_periods: null}
+    ir: {periods: 126}
+    test: {shift: 1, cost: 0.001}
+    chain: {cash: 10000, trade_cost: true}
+    cap: {trade_cost: 0.00075}
+    finance:
+        drop_zero: true
+        missing_policy: strict
+mins:
+    window: 5
+    table: eodprices
+    calendar: trade_days
+    n: 1
+```
+
+`flow.listing.limit` and `flow.not_st.value` apply to both low-level filters and `df.f`. The ST filter keeps values below the threshold (default 1). Use `None` (`null` in YAML), not `0`, to disable it. Pass `.f.filtered(drop_st=None)` to skip it once. Remove `flow.filtered.not_st`; migrate `false` to a null value for `flow.not_st.value`.
+
+**Trading status**: By default, A-share `tradestatus()`, `filtered()`, IC, IR and `port()` without `ret` require trading eligibility today and on at least 64 of the last 126 trading days. Use `.f.filtered(periods=None)` for today only. `flow.ir.periods` controls IR separately. Providing `ret` to `port()` skips automatic filtering.
+
+**Migration before import**:
+
+- Replace `get_option(key)` with `get_options(key)` and `get_default_options(key)` with `get_options(key, default=True)`.
+- Replace `set_options({})` with `reset_options()` to clear overrides. Replace `get_recommend_options()` and `pd.f.recommend_options` with `get_options(default=True)` and `pd.f.default_options`.
+- In YAML, use nested keys, remove the `_pandas` wrapper, rename `_flow` and `_mins` to `flow` and `mins`, and move `_pandas.f` backtest settings under `flow`.
+- In Python, prefix `test.*`, `chain.*` and `cap.*` with `flow.`. Replace `filter.listing_limit`, `filter.drop_st` and `filter.tradestatus` with `flow.listing.limit`, `flow.not_st.value` and `flow.filtered.tradestatus`, respectively.
+
+`flow.cap.trade_cost` is the position fee rate, `flow.chain.trade_cost` enables fees and `flow.test.cost` sets the quick backtest rate. Existing Chain instances keep their settings. Move the six scalar settings under `cap.recommend_settings` in `flow.yaml` to `flow.cap` in `options.yaml`. Keep price mappings in `flow.yaml` under `cap.price_mapping`.
+
+`flow.finance.drop_zero` and `flow.finance.missing_policy` apply when `.finance()` omits these arguments. `mins.window` and `mins.table` control minute reads. `.shift()` uses `mins.n`, `mins.calendar` and the last window. Pass `window=None` when specifying a date range.
+
 ### 4.2 Factor construction and next-day return evaluation
 
 ```python

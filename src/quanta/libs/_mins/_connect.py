@@ -10,14 +10,9 @@ from typing import Optional, Union, Dict
 import pandas as pd
 from quanta.libs.db.main import main as db
 from quanta.config import settings
-from quanta.libs.utils import calendar as cal
-"""
+from quanta.libs.utils import calendar as cal, defaults, get_options
 
-from ...db.main import main as db
-from ....config import settings
-from ....libs.utils import calendar as cal
 
-"""
 config = settings('data').public_keys
 columns_info = config.minfreq_settings.key
 
@@ -125,17 +120,13 @@ class main(type('recommend_settings', (), config.minfreq_settings.key), db):
 
     @property
     def window(self) -> int:
-        """Returns cache capacity; initializes a one-entry cache if absent | 返回缓存容量; 缓存不存在时创建容量为 1 的缓存"""
-        if not hasattr(self, '_internal_data'):
-            self._internal_data = LRUCache(1)
-            return 1
-        else:
-            return self._internal_data.maxsize
+        """Return current cache capacity | 返回当前缓存容量."""
+        return self.internal_data.maxsize
 
     @window.setter
     def window(self, v: int) -> None:
         """Rebuilds the cache at the new capacity and copies existing entries; None keeps it | 按新容量重建缓存并复制已有条目; None 表示保持不变"""
-        if  (v is not None) & (v != self.window):
+        if v is not None and v != self.window:
             x = self.internal_data
             self._internal_data = LRUCache(v)
             self._internal_data.update(x)
@@ -152,9 +143,9 @@ class main(type('recommend_settings', (), config.minfreq_settings.key), db):
 
     @property
     def internal_data(self) -> LRUCache:
-        """Returns the internal LRU cache, creating a one-entry cache if absent | 返回内部 LRU 缓存, 不存在时创建容量为 1 的缓存"""
+        """Initialize from mins.window | 按分钟窗口默认值建立缓存."""
         if not hasattr(self, '_internal_data'):
-            self._internal_data = LRUCache(1)
+            self._internal_data = LRUCache(get_options('mins.window'))
         return self._internal_data
 
     def __read_from_internal__(
@@ -198,21 +189,17 @@ class main(type('recommend_settings', (), config.minfreq_settings.key), db):
                 # Load a partition only on a cache miss. | 仅在缓存未命中时读取分区.
                 j = self.__read_from_db__(pd.to_datetime(i).date())
             dic[i] = j
-        if not hasattr(self, '_internal_data'):
-            self._internal_data = LRUCache(max([len(dic.keys()), 1]))
-        else:
-            # A new batch-sized cache is populated with this batch only.
-            # 新建批次大小的缓存, 仅写入本批次.
-            if self._internal_data.maxsize < len(dic):
-                self._internal_data = LRUCache(len(dic))
-        self._internal_data.update(dic)
+        if self.window < len(dic):
+            self._internal_data = LRUCache(len(dic))
+        self.internal_data.update(dic)
         return dic
 
+    @defaults('mins')
     def __call__(
         self,
         start: Optional[Union[str, pd.Timestamp]] = None,
         end: Optional[Union[str, pd.Timestamp]] = None,
-        window: int = 1
+        window: Optional[int] = 1
     ) -> pd.DataFrame:
         """
         =======================================================================

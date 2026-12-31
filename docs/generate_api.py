@@ -22,7 +22,8 @@ GROUPS = {
           for engine in ('DuckDB', 'MySQL')],
         ('libs.utils', 'libs/utils/_base', None, 'filter_class_attrs filter_parents_class_attrs merge_dicts flatten_list'),
         ('libs.utils.DictBundle', 'libs/utils/_base', 'DictBundle', None),
-        ('libs.utils', 'libs/utils/_decorator', None, 'timing_decorator doc_inherit lru_cache'),
+        ('libs.utils', 'libs/utils/_decorator', None, 'defaults timing_decorator doc_inherit lru_cache'),
+        ('quanta', 'libs/utils/_options', None, 'get_options set_options reset_options reload_options'),
         ('libs.utils.calendar', 'libs/utils/_calendar/main', 'main', None),
     ],
     'Market data / 行情与财报': [
@@ -75,8 +76,8 @@ def accessors():
                         yield f'{receiver}.{name}', module, node, None
     yield 'pd.tools', 'libs/_pandas/tools/core', None, 'halflife array_roll'
     yield 'pd.f', 'libs/_flow/_extra_pandas/core', None, 'merge industry'
-    yield 'pd.f', 'libs/_flow/_options', None, 'set_options'
-    yield 'pd.f', 'libs/_flow/_extra_pandas/main', '_options_meta', None
+    yield 'pd.f', 'libs/utils/_options', None, 'set_options reset_options reload_options'
+    yield 'pd.f', 'libs/_pandas/_options', '_options_meta', None
     for name in ('Series', 'DataFrame', 'Unit', 'Chain'):
         receiver = name if name in ('Series', 'DataFrame') else name.lower()
         module = 'base' if name == receiver else 'core'

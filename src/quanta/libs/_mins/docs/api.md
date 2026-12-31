@@ -42,6 +42,7 @@
   portfolio window on every table reader, resolves
   `portfolio_type + table` and calls that table reader. The `table` default is
   `eodprices`; `**kwargs` are accepted but not forwarded.
+- `mins.window`, `mins.table`, `mins.n` and `mins.calendar` override omitted arguments.
 - The portfolio `window` defaults to 1 and propagates to all attached table
   readers when changed. The table reader's `window` is its cache capacity; setting
   None leaves the current capacity unchanged.
@@ -61,7 +62,7 @@
   batch only.
 - `start` and `end` return the min/max keys of the initialized cache; they require
   the cache to have been initialized. `internal_data` and `window` access lazily
-  create a one-entry cache when absent.
+  create a cache sized by `mins.window` when absent.
 - `shift(n, calendar, table)` finds the latest cached date for the selected table,
   selects a calendar position n steps later/earlier (or zero), and reads a window
   ending there. It raises ValueError when the requested direction lacks enough
@@ -116,6 +117,7 @@
 - `_mins.<portfolio_type>(end=..., window=..., start=..., table=...)` 把窗口设置
   同步到该资产类型的所有表读取器, 解析 `portfolio_type + table`, 再调用该表
   读取器. `table` 默认 `eodprices`; `**kwargs` 接受但不转发.
+- `mins.window`、`mins.table`、`mins.n` 和 `mins.calendar` 统一控制省略的参数.
 - 组合读取器的 `window` 默认 1, 修改时会传播到所有已挂接表读取器. 表读取器的
   `window` 是缓存容量; 设为 None 时保持当前容量.
 - 表读取器调用先通过 `calendar.units(start, end, window)` 选日期, 再读取. 只选到
@@ -129,7 +131,7 @@
 - `__read_from_internal__(dates)` 返回以请求日期为键的字典, 缺失分区从磁盘加载
   后写入 LRU 缓存. 如果批次大于当前容量, 会新建批次大小的缓存, 且只保留本批次.
 - `start` 与 `end` 返回已初始化缓存的最小/最大键, 调用前需要先初始化缓存.
-  `internal_data` 和 `window` 在缓存不存在时会惰性创建容量为 1 的缓存.
+  `internal_data` 和 `window` 在缓存不存在时按 `mins.window` 惰性创建缓存.
 - `shift(n, calendar, table)` 找到所选表的最新缓存日期, 按指定日历属性向前/向后
   移动 n 个位置, 然后读取以该日期结束的窗口. 缓存为空或请求方向日历位置不足
   时抛出 ValueError. `calendar` 是表读取器共享日历对象的属性名

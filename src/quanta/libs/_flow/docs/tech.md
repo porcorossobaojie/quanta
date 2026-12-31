@@ -282,7 +282,10 @@ class flow_extra:
     ...
 ```
 
-`DataFrame.f.filtered` applies a combined mask and returns the selected rows;
+`flow.listing.limit` and `flow.not_st.value` supply the underlying thresholds.
+`flow.tradestatus.periods` defaults to 126 trading days for all automatic
+filters. Set it to None to check only the current day.
+`DataFrame.f.filtered` masks excluded cells;
 `DataFrame.f.port` loads returns/universe when needed and calls the `gen.portfolio`
 pipeline:
 
@@ -338,7 +341,7 @@ returns the fitted slopes with the appropriate first-window padding.
 ## Position accounting
 
 `_cap.base.Series` subclasses pandas Series and records metadata fields from
-`config.recommend_settings` as `_metadata`. It provides unit conversions by
+`flow.cap` and the static price mapping as `_metadata`. It provides unit conversions by
 dispatching to methods named by the current and target units:
 
 ```python
@@ -680,7 +683,9 @@ class flow_extra:
     ...
 ```
 
-`DataFrame.f.filtered` 应用组合掩码并返回选中行; `DataFrame.f.port` 在需要时读取
+`flow.listing.limit` 和 `flow.not_st.value` 由底层筛选函数提供。
+`flow.tradestatus.periods` 默认 126 个交易日，设为 None 则只检查当日。
+`DataFrame.f.filtered` 将未通过筛选的单元格置空; `DataFrame.f.port` 在需要时读取
 收益/过滤掩码, 并调用 `gen.portfolio`:
 
 ```python
@@ -730,7 +735,7 @@ def _slopes(data, out, periods, step, minimum, options):
 
 ## 持仓核算
 
-`_cap.base.Series` 继承 pandas Series, 把 `config.recommend_settings` 中的字段记为
+`_cap.base.Series` 继承 pandas Series, 把 `flow.cap` 参数和静态价格映射记为
 `_metadata`. 它按当前和目标单位名称动态分发单位转换:
 
 ```python

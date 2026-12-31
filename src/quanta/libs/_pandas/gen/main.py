@@ -10,7 +10,7 @@ import pandas as pd
 from typing import Union, Optional, List, Dict
 from .core import *
 from .portfolio import PortfolioResult
-from ...utils._decorator import doc_inherit
+from ...utils._decorator import defaults, doc_inherit
 
 MODULE_DIR = __name__.split('.')[-2]
 
@@ -30,6 +30,7 @@ class main():
         """Initializes the DataFrame accessor | 初始化 DataFrame 访问器"""
         self._obj = pandas_obj
 
+    @defaults('gen')
     @doc_inherit(group)
     def group(
         self,
@@ -48,6 +49,7 @@ class main():
     ) -> pd.DataFrame:
         return weight(self._obj, w_df=w_df, fillna=fillna, pct=pct)
 
+    @defaults('returns')
     @doc_inherit(portfolio)
     def portfolio(
         self,
@@ -66,6 +68,7 @@ class main():
             return_stats=return_stats, weight_shift=weight_shift, min_count=min_count,
         )
 
+    @defaults('gen', 'returns')
     @doc_inherit(group_return)
     def group_return(
         self,

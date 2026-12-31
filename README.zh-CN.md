@@ -67,6 +67,79 @@ Quanta 将股票池、信号滞后、分组和权重作为显式研究参数。�
 
 安装 `python -m pip install python-quanta`，并[配置本地 A 股行情及股票状态数据](docs/guide.zh-CN.md#zh-config)。没有本地数据库时，可在仓库根目录运行 `python examples/quickstart.py`，使用[模拟数据](examples/quickstart.py)验证分组和收益对齐。
 
+#### 可选: 设置访问器默认参数
+
+`qt` 和 `pd.f` 共用进程内设置. 以下示例记录默认分组数, 临时修改它, 再恢复默认值.
+
+```python
+import quanta as qt
+
+rule = qt.get_options('gen.rule', default=True)
+qt.set_options({'gen.rule': 5})
+qt.set_options({'returns.shift': 2})
+assert qt.get_options('gen.rule') == 5
+assert qt.get_options('gen.rule', default=True) == rule
+qt.reset_options()
+assert qt.get_options('gen.rule') == rule
+```
+
+| 接口 | 行为 |
+| --- | --- |
+| `qt.get_options(key=None, *, default=False)` | 省略键返回独立字典. `default=True` 读取上次合并的 YAML 默认值. 未知键抛出 `KeyError`. |
+| `qt.set_options(values)` | 只更新传入的键. 空字典不做更改. 任一项无效则整次更新不生效. |
+| `qt.reset_options()` | 清除运行时覆盖项, 不读取磁盘. |
+| `qt.reload_options(path=None)` | 重新读取模板和项目配置. 可指定文件替代本次项目配置. 成功时清除覆盖项, 失败时保留原状态. |
+
+`pd.f.options` 和 `pd.f.default_options` 分别是当前值和默认值的只读快照. `pd.f` 也提供 `set_options()`, `reset_options()` 和 `reload_options()`. 优先级从高到低为: 显式位置或关键字参数 (包括 `None`) > 运行时覆盖 > 项目配置 > 包内模板.
+
+- `gen.rule` 设置默认分组数, 适用于 `.gen.group()`, `.gen.group_return()` 和 `.f.port()`; 自定义分组边界仍在调用时传入.
+- `returns.shift` 和 `returns.fillna` 同时影响 IC, IR 和分组收益. `flow.test.shift` 单独控制 `.f.test()` 的执行滞后. 设置正的 `returns.weight_shift` 时, 组合计算需要提供权重.
+- 仅已接入的访问器读取这些默认值, 不改变独立数值函数的默认值. 完整参数及约束见 [options.yaml](src/quanta/config/options.yaml).
+
+Quanta 导入时读取项目 `.env/options.yaml`. 只需填写要覆盖的值. 编辑后调用 `qt.reload_options()` 使更改生效:
+
+```yaml
+gen:
+    rule: 5
+returns:
+    shift: 2
+stats:
+    neutral:
+        l2: 0
+flow:
+    listing: {limit: 126}
+    not_st: {value: 1}
+    filtered: {tradestatus: true}
+    tradestatus: {periods: 126, min_periods: null}
+    ir: {periods: 126}
+    test: {shift: 1, cost: 0.001}
+    chain: {cash: 10000, trade_cost: true}
+    cap: {trade_cost: 0.00075}
+    finance:
+        drop_zero: true
+        missing_policy: strict
+mins:
+    window: 5
+    table: eodprices
+    calendar: trade_days
+    n: 1
+```
+
+`flow.listing.limit`, `flow.not_st.value` 由底层筛选函数和 `df.f` 共用. `flow.not_st.value` 默认为 1, 保留状态值小于阈值的股票. 设为 `None` (YAML 写 `null`) 关闭 ST 过滤, `0` 不是关闭. 单次调用可传 `.f.filtered(drop_st=None)` 跳过筛选, 或传 `drop_st=2` 显式指定阈值. 旧配置请删除 `flow.filtered.not_st`; 若原为 `false`, 将 `flow.not_st.value` 改为 `null`.
+
+**交易状态过滤**: A 股的 `tradestatus()`, `filtered()`, IC, IR 和未传 `ret` 的 `port()` 默认要求当日可交易, 且最近 126 个交易日内至少 64 天可交易. `.f.filtered(periods=None)` 可单独只查当日. `flow.ir.periods` 仅控制 IR 计算. 显式提供 `ret` 的 `port()` 仍跳过自动过滤.
+
+**旧配置迁移** (导入前完成):
+
+- 单项查询 `get_option(key)` 改为 `get_options(key)`. 原 `get_default_options(key)` 改为 `get_options(key, default=True)`. 省略键可获取完整副本; 未知键抛出 `KeyError`.
+- 原先用 `set_options({})` 清空覆盖项的代码改用 `reset_options()`; 若每次实验都需从默认值开始, 先重置再设置. `get_recommend_options()` / `pd.f.recommend_options` 改为 `get_options(default=True)` / `pd.f.default_options`.
+- YAML 使用上面的嵌套结构, 不接受点号键. 移除 `_pandas` 外层, 将 `_flow`, `_mins` 改为 `flow`, `mins`, 原 `_pandas.f` 下的回测参数移至 `flow`.
+- Python 参数名使用点号路径. `test.*`, `chain.*`, `cap.*` 加 `flow.` 前缀; `filter.listing_limit`, `filter.drop_st`, `filter.tradestatus` 分别改为 `flow.listing.limit`, `flow.not_st.value`, `flow.filtered.tradestatus`. 旧键不再接受.
+
+`flow.cap.trade_cost` 是持仓费率, `flow.chain.trade_cost` 是开关, `flow.test.cost` 是快速回测费率. 已创建的 Chain 保留自己的参数. 旧 `flow.yaml` 的 `cap.recommend_settings` 下六个标量应迁至 `options.yaml` 的 `flow.cap`, 价格映射放在 `flow.yaml` 的 `cap.price_mapping`.
+
+`flow.finance.drop_zero` 和 `flow.finance.missing_policy` 仅影响省略对应参数的 `.finance()` 调用 (包括因子库内部调用). `mins.window`, `mins.table` 是分钟读取默认值; `mins.n` 和 `mins.calendar` 用于 `.shift()`, 平移沿用最近窗口. 按起止日期读取时仍需显式指定 `window=None`.
+
 ### 4.2 因子构造与次日收益检验
 
 ```python

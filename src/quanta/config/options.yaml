@@ -1,0 +1,55 @@
+# Quanta accessor defaults | 访问器默认参数与校验规则
+# .env/options.yaml 使用相同层级, 叶节点直接填写参数值, 例如 shift: 1.
+gen:
+    rule:  {default: 10, type: int, min: 1}
+    order: {default: false, type: bool}
+
+# Shared by f and gen | 信号和组合收益共用, 不在各访问器重复定义.
+returns:
+    shift:        {default: 1, type: int}
+    fillna:       {default: true, type: bool}
+    roll:         {default: 1, type: int, min: 1}
+    weight_shift: {default: 0, type: int, min: 0}
+    min_count:    {default: 1, type: int, min: 1}
+
+stats:
+    standard:
+        method: {default: gauss, type: str, choices: [gauss, uniform]}
+    neutral:
+        l2: {default: 1.0e-7, type: float, min: 0}
+
+flow:
+    listing:
+        limit: {default: 126, type: int, min: 0}
+    not_st:
+        value: {default: 1, type: int, min: 0, nullable: true}  # null: skip ST filtering
+    tradestatus:
+        periods:     {default: 126, type: int, nullable: true, min: 1}
+        min_periods: {default: null, type: int, nullable: true, min: 0}
+    filtered:
+        tradestatus: {default: true, type: bool}
+    ir:
+        periods: {default: 126, type: int, min: 1}
+    test:
+        shift: {default: 1, type: int}
+        cost:  {default: 0.00075, type: float, min: 0}
+        limit: {default: 0.01, type: float, min: 0, max: 1, min_inclusive: false}
+    chain:
+        cash:       {default: 10000, type: float, min: 0}
+        trade_cost: {default: true, type: bool}
+    cap:
+        is_adj:        {default: true, type: bool}
+        trade_cost:    {default: 0.00075, type: float, min: 0}
+        untrade_limit: {default: 0.01, type: float, min: 0, max: 1}
+        unit:          {default: weight, type: str, choices: [weight, share, assets]}
+        state:         {default: signal, type: str, choices: [signal, order, trade, settle]}
+        cash:          {default: 0, type: float}
+    finance:
+        drop_zero:      {default: true, type: bool}
+        missing_policy: {default: strict, type: str, choices: [strict, cumulative, legacy]}
+
+mins:
+    window:   {default: 1, type: int, min: 1}
+    table:    {default: eodprices, type: str}
+    calendar: {default: trade_days, type: str, choices: [trade_days, calendar_days]}
+    n:        {default: 1, type: int}

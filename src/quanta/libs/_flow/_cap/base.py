@@ -11,6 +11,9 @@ import pandas as pd
 
 from .._main import __instance__
 from ....config import settings
+from ...utils._decorator import defaults
+from ...utils._options import group_values
+
 config = settings('flow').cap
 
 __all__ = ['Series', 'DataFrame']
@@ -28,8 +31,6 @@ class Series(pd.Series):
         Internal names set for fast lookup.
     _metadata : list
         Metadata fields preserved during operations.
-    _config : object
-        Configuration settings for capital management.
     ---------------------------------------------------------------------------
     用于量化投资组合管理的自定义 pandas Series.
 
@@ -41,14 +42,9 @@ class Series(pd.Series):
         用于快速查找的内部名称集合.
     _metadata : list
         在操作期间保留的元数据字段.
-    _config : object
-        资金管理的配置设置.
     ---------------------------------------------------------------------------
     """
-    _internal_names = pd.Series._internal_names + []
-    _internal_names_set = set(_internal_names)
-    _metadata = pd.Series._metadata  + [f'_{i}' for i in config.recommend_settings.keys()]
-    _config = config
+    _metadata = pd.Series._metadata + [f'_{key}' for key in group_values('flow.cap')] + ['_price_mapping']
 
     def __repr__(self) -> str:
         """Return a string representation of the Series | 返回 Series 的字符串表示形式"""
@@ -65,22 +61,6 @@ class Series(pd.Series):
     def _constructor_sliced(self) -> Type['Series']:
         """Internal pandas sliced constructor | 内部 pandas 切片构造函数"""
         return Series
-
-    @classmethod
-    def set_option(cls, dict_obj: dict) -> None:
-        """Update class configuration settings | 更新类配置设置"""
-        try:
-            cls._config.merge_update(dict_obj)
-        except Exception as e:
-            print(f"config update failed: not exist keys:{dict_obj.keys()} {e}")
-
-    @classmethod
-    def init_option(cls) -> None:
-        """Initialize configuration to default values | 将配置初始化为默认值"""
-        init_config = settings('flow').cap
-        cls._config.clear()
-        cls._config.update(init_config)
-        cls._metadata = pd.Series._metadata + [f'_{i}' for i in cls._config.recommend_settings.keys()]
 
     @classmethod
     @lru_cache(maxsize=16)
@@ -268,6 +248,7 @@ class Series(pd.Series):
         x.index.name = self.index.name
         return x
 
+    @defaults('flow.cap')
     def __init__(
         self,
         data: Any = None,
@@ -276,11 +257,26 @@ class Series(pd.Series):
         name: Any = None,
         copy: bool = False,
         fastpath: bool = False,
+        *,
+        is_adj: bool = True,
+        trade_cost: float = 0.00075,
+        untrade_limit: float = 0.01,
+        unit: str = 'weight',
+        state: str = 'signal',
+        cash: float = 0,
+        price_mapping: Optional[dict] = None,
         **kwargs: Any
     ) -> None:
-        """Initializes Series with data and attributes | 使用数据和属性初始化 Series"""
-        params = config.recommend_settings.to_dict() | kwargs
-        [setattr(self, f'_{i}',j) for i,j in params.items()]
+        """Initialize a position with its own defaults | 按创建时的参数初始化持仓."""
+        self._is_adj = is_adj
+        self._trade_cost = trade_cost
+        self._untrade_limit = untrade_limit
+        self._unit = unit
+        self._state = state
+        self._cash = cash
+        self._price_mapping = dict(config.price_mapping if price_mapping is None else price_mapping)
+        for key, value in kwargs.items():
+            setattr(self, f'_{key}', value)
         # Keep fastpath in the public signature, not in pandas' private constructor API.
         # 保留旧调用参数, 但不向 pandas 传递已移除的 fastpath.
         super().__init__(data=data, index=index, dtype=dtype, name=name, copy=copy)

@@ -7,9 +7,89 @@ Created on Wed Feb  4 14:01:26 2026
 
 from typing import Optional, Any, Callable
 from functools import wraps
+from inspect import Parameter, signature
 import time
 
-__all__ = ['timing_decorator', 'doc_inherit', 'lru_cache']
+from . import _options
+
+__all__ = ['timing_decorator', 'doc_inherit', 'lru_cache', 'defaults']
+
+
+def defaults(*paths: str, **refs: str) -> Callable:
+    """
+    ===========================================================================
+    Bind option keys once and read their values at call time.
+
+    Parameters
+    ----------
+    *paths : str
+        Groups such as 'gen'. Match optional arguments by name.
+    **refs : str
+        Map argument names to dotted keys. Ambiguous bindings fail.
+
+    Returns
+    -------
+    Callable
+        A decorator that fills only omitted arguments. Explicit positional
+        and keyword arguments take precedence, including None.
+    ---------------------------------------------------------------------------
+    装饰时绑定参数键, 调用时读取当前值.
+
+    参数
+    --
+    *paths : str
+        按形参名匹配可选参数的配置组, 例如 'gen'.
+    **refs : str
+        将形参名映射到点号键. 同一形参不能绑定多个来源.
+
+    返回
+    --
+    Callable
+        仅填充省略参数的装饰器. 显式位置参数和关键字参数优先, 包括 None.
+    ---------------------------------------------------------------------------
+    """
+    def decorate(func: Callable) -> Callable:
+        """Resolve bindings | 解析形参与配置键的对应关系."""
+        params = signature(func).parameters
+        groups = _options._state.groups
+        bindings = []
+        for path in paths:
+            if path not in groups:
+                raise KeyError(f'unknown option group: {path}')
+        for name in refs:
+            param = params.get(name)
+            if param is None or param.default is Parameter.empty or param.kind == Parameter.POSITIONAL_ONLY:
+                raise ValueError(f'not an optional keyword parameter: {name}')
+        for pos, (name, param) in enumerate(params.items()):
+            if param.default is Parameter.empty or param.kind not in (
+                Parameter.POSITIONAL_OR_KEYWORD, Parameter.KEYWORD_ONLY
+            ):
+                continue
+            keys = [groups[path][name] for path in paths if name in groups[path]]
+            if name in refs:
+                key = refs[name]
+                if key not in _options._state.rules:
+                    raise KeyError(key)
+                keys.append(key)
+            if len(keys) > 1:
+                raise ValueError(f'{func.__qualname__}: ambiguous option {name}: {keys}')
+            if keys:
+                index = pos if param.kind == Parameter.POSITIONAL_OR_KEYWORD else None
+                bindings.append((name, index, keys[0]))
+
+        @wraps(func)
+        def call(*args: Any, **kwargs: Any) -> Any:
+            """Fill omitted arguments | 填充调用方省略的参数."""
+            current = _options._state.current
+            for name, index, key in bindings:
+                if index is not None and index < len(args):
+                    continue
+                if name not in kwargs:
+                    kwargs[name] = current[key]
+            return func(*args, **kwargs)
+        return call
+    return decorate
+
 
 def doc_inherit(source_func: Any) -> Callable:
     """

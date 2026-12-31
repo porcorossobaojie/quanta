@@ -7,10 +7,11 @@ Created on Fri Mar  6 10:52:40 2026
 
 from box import Box
 import pandas as pd
-from functools import lru_cache
-from typing import Any, Optional, Union, Dict
+from functools import lru_cache, partial
+from typing import Optional, Union, Dict
 from .base import Series, DataFrame
-from .._options import get_option, unset
+from ...utils._decorator import defaults
+from ...utils._options import group_values
 
 __all__ = ['Series', 'DataFrame', 'Unit', 'Chain']
 
@@ -50,7 +51,9 @@ class Unit:
         settle: Optional[Series] = None,
         target: Optional[Union[Series, pd.Series]] = None,
         cash: Optional[float] = None,
-        trade_cost: bool = True
+        trade_cost: bool = True,
+        *,
+        _cap=None,
     ) -> None:
         """
         =======================================================================
@@ -85,30 +88,27 @@ class Unit:
             是否计算交易成本. 默认为 True.
         -----------------------------------------------------------------------
         """
-        series_instance = Series._config.recommend_settings.to_dict()
-        series_instance.update(
-            {k: v for k, v in [('cash', cash), ('trade_cost', trade_cost)] if v is not None}
-        )
-        params = {'signal':signal, 'settle':settle, 'targret':target}
-        params = {i:j for i, j in params.items() if j is not None}
-        if not len(params):
-            raise ValueError(f"parameters:<{params}> can not be all None...")
+        if signal is None and settle is None and target is None:
+            raise ValueError('signal, settle and target cannot all be None')
+        # Keep the numeric fee separate from the Unit switch. | 费率和费用开关独立.
+        self._cap = group_values('flow.cap') if _cap is None else dict(_cap)
+        self._series = partial(Series, **self._cap)
 
         if settle is None:
             obj = signal if signal is not None else target
-            settle = Series(
+            settle = self._series(
                 [],
                 index = pd.CategoricalIndex([], name=obj.index.name),
                 name = obj.name,
                 state = 'settle',
                 unit = 'share',
-                cash = series_instance['cash']
+                cash=self._cap['cash'] if cash is None else cash
             )
         self.settle = settle
 
         if signal is None:
             obj = settle if settle is not None else target
-            signal = Series(
+            signal = self._series(
                 [],
                 index = pd.CategoricalIndex([], name=obj.index.name),
                 name = obj.name,
@@ -119,15 +119,13 @@ class Unit:
         self.signal = signal
 
         if target is not None and not isinstance(target, Series):
-            target = Series(target, cash=0, unit='weight', state='settle')
+            target = self._series(target, cash=0, unit='weight', state='settle')
             if target.index.name is None:
                 target.index.name = self.settle.index.name
             if target.name is None:
                 target.name = self.settle.name
         self._target = target
         self._trade_cost = trade_cost
-
-        self._meta_attrs = series_instance | {'signal':signal, 'settle':settle, 'target':target}
 
     @property
     def signal(self) -> Series:
@@ -140,7 +138,7 @@ class Unit:
         if isinstance(v, Series):
             v = v.signal().share()
         else:
-            v = Series(v, state='signal', unit='share')
+            v = self._series(v, state='signal', unit='share')
         setattr(self, '_signal', v)
 
     @property
@@ -174,7 +172,7 @@ class Unit:
         if isinstance(v, Series):
             v = v.settle().share()
         else:
-            v = Series(v, state='settle', unit='share')
+            v = self._series(v, state='settle', unit='share')
         self._settle = v
 
     @property
@@ -227,7 +225,7 @@ class Unit:
     def set_target(self, v: Union[Series, pd.Series]) -> None:
         """Sets the target weights | 设置目标权重"""
         roll = self.roll()
-        x = Series(v.astype(float), state='settle', unit='weight').weight().share(roll.total_assets())
+        x = self._series(v.astype(float), state='settle', unit='weight').weight().share(roll.total_assets())
         self._target = x
 
     def __call__(self, new_target: Union[Series, pd.Series]) -> 'Unit':
@@ -262,8 +260,7 @@ class Unit:
         self.set_target(new_target)
         signal = self.target - settle
         # Pass the cost setting to the next unit. | 后续交易单元沿用当前费用开关.
-        x = Unit(signal=signal, settle=settle, target=None, trade_cost=self._trade_cost)
-        return x
+        return Unit(signal=signal, settle=settle, trade_cost=self._trade_cost, _cap=self._cap)
 
     def turnover(
         self,
@@ -445,9 +442,9 @@ class Chain:
     Attributes
     ----------
     cash : float
-        Initial cash for the chain. Defaults to the active chain.cash option.
+        Initial cash for the chain. Defaults to the active flow.chain.cash option.
     trade_cost : bool
-        Whether to account for trading costs. Defaults to chain.trade_cost.
+        Whether to account for trading costs. Defaults to flow.chain.trade_cost.
     _obj : DataFrame
         Source target weights for each period.
     ---------------------------------------------------------------------------
@@ -456,18 +453,21 @@ class Chain:
     属性
     ----
     cash : float
-        链条的初始现金. 默认取当前 chain.cash 选项.
+        链条的初始现金. 默认取当前 flow.chain.cash 选项.
     trade_cost : bool
-        是否计算交易成本. 默认取当前 chain.trade_cost 选项.
+        是否计算交易成本. 默认取当前 flow.chain.trade_cost 选项.
     _obj : DataFrame
         各时期的原始目标权重.
     ---------------------------------------------------------------------------
     """
+    @defaults('flow.chain')
     def __init__(
         self,
         dataframe: pd.DataFrame,
-        cash: Any = unset,
-        trade_cost: Any = unset
+        cash: float = 10000,
+        trade_cost: bool = True,
+        *,
+        _cap=None,
     ) -> None:
         """
         =======================================================================
@@ -478,10 +478,10 @@ class Chain:
         dataframe : pd.DataFrame
             DataFrame containing target weights over time.
         cash : float
-            Initial starting cash. If omitted, uses chain.cash, initialized
+            Initial starting cash. If omitted, uses flow.chain.cash, initialized
             to 10000.
         trade_cost : bool
-            Whether to enable trading costs. If omitted, uses chain.trade_cost,
+            Whether to enable trading costs. If omitted, uses flow.chain.trade_cost,
             initialized to True.
         -----------------------------------------------------------------------
         初始化回测链条.
@@ -491,15 +491,14 @@ class Chain:
         dataframe : pd.DataFrame
             包含随时间变化的目标权重的 DataFrame.
         cash : float
-            初始启动现金. 省略时使用 chain.cash, 初始值为 10000.
+            初始启动现金. 省略时使用 flow.chain.cash, 初始值为 10000.
         trade_cost : bool
-            是否启用交易成本. 省略时使用 chain.trade_cost, 初始值为 True.
+            是否启用交易成本. 省略时使用 flow.chain.trade_cost, 初始值为 True.
         -----------------------------------------------------------------------
         """
-        self.cash = get_option('chain.cash') if cash is unset else cash
-        self.trade_cost = (
-            get_option('chain.trade_cost') if trade_cost is unset else trade_cost
-        )
+        self.cash = cash
+        self.trade_cost = trade_cost
+        self._cap = group_values('flow.cap') if _cap is None else dict(_cap)
         self._obj = DataFrame(dataframe)
 
     def __call__(self) -> Dict[pd.Timestamp, Unit]:
@@ -521,7 +520,10 @@ class Chain:
         -----------------------------------------------------------------------
         """
         dic = {}
-        unit_obj = Unit(target=self._obj.iloc[0], cash=self.cash, trade_cost=self.trade_cost)
+        # Do not inherit fresh Series defaults from a delayed DataFrame slice.
+        # 延迟执行时不沿用切片临时创建的 Series 默认参数.
+        unit_obj = Unit(target=pd.Series(self._obj.iloc[0]), cash=self.cash,
+                        trade_cost=self.trade_cost, _cap=self._cap)
         dic[unit_obj.settle.name] = unit_obj
         for i,j in self._obj.iloc[1:].iterrows():
             if i.month != unit_obj.settle.name.month:

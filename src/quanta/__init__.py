@@ -1,5 +1,6 @@
 # Register pandas and Series accessors first. | 首先注册 pandas 与 Series 访问器.
 from .libs import _pandas
+from .libs.utils import get_options, reload_options, reset_options, set_options
 
 # Optional aliases share one try block. | 可选别名共用同一个 try 块.
 try:

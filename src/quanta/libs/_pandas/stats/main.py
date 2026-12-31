@@ -10,7 +10,7 @@ import numpy as np
 import pandas as pd
 from typing import Optional, Union, Tuple, List, Dict, Any
 from .core import *
-from ...utils._decorator import doc_inherit
+from ...utils._decorator import defaults, doc_inherit
 MODULE_DIR = __name__.split('.')[-2]
 
 @pd.api.extensions.register_dataframe_accessor(MODULE_DIR)
@@ -29,6 +29,7 @@ class main():
         """Initializes the DataFrame accessor | 初始化 DataFrame 访问器"""
         self._obj = pandas_obj
 
+    @defaults('stats.standard')
     @doc_inherit(standard)
     def standard(
         self,
@@ -61,6 +62,7 @@ class main():
     ) -> Union[Dict[Any, sm.regression.linear_model.RegressionResultsWrapper], List[sm.regression.linear_model.RegressionResultsWrapper]]:
         return OLS(self._obj, const=const, roll=roll, min_periods=min_periods, dropna=dropna, keys=keys, returns=returns, weight=weight)
 
+    @defaults('stats.neutral')
     def neutral(
         self,
         const: bool = True,
@@ -126,6 +128,7 @@ class main():
         """Initializes the Series accessor | 初始化 Series 访问器"""
         self._obj = pandas_obj
 
+    @defaults('stats.standard')
     @doc_inherit(standard)
     def standard(
         self,

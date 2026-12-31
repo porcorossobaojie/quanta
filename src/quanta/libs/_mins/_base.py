@@ -11,6 +11,7 @@ import pandas as pd
 
 from quanta.libs._mins._connect import main as meta_table
 from quanta.config import settings
+from ..utils import defaults, get_options
 
 TABLE_DIC = {i: {} for i in settings('data').public_keys.minfreq_settings.portfolio_types}
 table_info = settings('libs').db.DuckDB.recommend_settings
@@ -52,30 +53,27 @@ class main():
         -----------------------------------------------------------------------
         """
         self.portfolio_type = portfolio_type
-        [setattr(self, i, j) for i, j in TABLE_DIC.get(portfolio_type).items()]
+        for name, reader in TABLE_DIC[portfolio_type].items():
+            setattr(self, name, reader)
 
     @property
     def window(self) -> int:
         """Returns the rolling window shared by this portfolio type | 返回当前资产类型各表共享的滚动窗口"""
-        if not hasattr(self, '_window'):
-            self._window = 1
-        return self._window
+        return self._window if hasattr(self, '_window') else get_options('mins.window')
 
     @window.setter
     def window(self, v: int) -> None:
         """Sets the rolling window on every table reader when changed | 窗口变化时更新该资产类型的全部表读取器"""
-        if self.window != v:
-            tables = TABLE_DIC.get(self.portfolio_type).keys()
-            for i in tables:
-                table_instance = getattr(self, i)
-                table_instance.window = v
-                setattr(self, i, table_instance)
+        if v is not None and getattr(self, '_window', None) != v:
+            for table in TABLE_DIC[self.portfolio_type].values():
+                table.window = v
             self._window = v
-        
+
+    @defaults('mins')
     def __call__(
         self,
         end: Union[str, pd.Timestamp],
-        window: int = 1,
+        window: Optional[int] = 1,
         start: Optional[Union[str, pd.Timestamp]] = None,
         table: str = 'eodprices',
         **kwargs: Any
@@ -132,6 +130,7 @@ class main():
         table = getattr(self, f"{self.portfolio_type}{table}")
         return table(start, end, window)
 
+    @defaults('mins')
     def shift(
         self,
         n: int = 1,

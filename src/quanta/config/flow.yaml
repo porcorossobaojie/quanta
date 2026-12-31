@@ -79,18 +79,12 @@ cap:
     settle_price: close
     unit_types: [weight, share, assets]
     state_types: [signal, order, trade, settle]
-    recommend_settings:
-        is_adj: True
-        trade_cost: 0.00075
-        untrade_limit: 0.01
-        unit: weight
-        state: signal
-        cash: 0
-        price_mapping:
-            signal: close
-            order: preclose
-            trade: avgprice
-            settle: close
+    # Runtime defaults: options.yaml → _flow.cap | 运行参数统一在 options 中管理.
+    price_mapping:
+        signal: close
+        order: preclose
+        trade: avgprice
+        settle: close
 
 
 # =============================================================================

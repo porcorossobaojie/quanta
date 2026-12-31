@@ -61,7 +61,7 @@
 |  | label(code, label_df, portfolio_type) | Attach classification labels to columns |
 |  | expand(portfolio_type) | Map industry labels to stocks (astock only) |
 |  | info(column, portfolio_type) | Align a field to the current panel |
-|  | ic(shift, listing_limit, drop_st, tradestatus, portfolio_type) | Cross-sectional return correlation |
+|  | ic(shift, listing_limit, drop_st, tradestatus, portfolio_type, *, fillna=True) | Cross-sectional return correlation |
 |  | ir(listing_limit, drop_st, tradestatus, portfolio_type) | Rolling IC mean/deviation |
 |  | port(ret, listing_limit, drop_st, tradestatus, portfolio_type, *, rule, order, weight, shift, roll, fillna, weight_shift, min_count, return_stats, start_date) | Grouped returns with optional statistics |
 |  | corr(others) | Describe cross-sectional correlations |
@@ -115,7 +115,7 @@
 
 | Owner | Signature or property | Description |
 |---|---|---|
-| _cap Series | set_option, init_option | Update/reset position options |
+| pd.f | set_options, reset_options, reload_options | Update or reset `flow.cap.*` defaults or reload YAML for new positions |
 |  | portfolio_type, name, cash, is_adj, state, unit | Position metadata |
 |  | current(reindex) | Current prices with optional code/price validation |
 |  | weight, assets, share | Unit conversion methods |
@@ -228,7 +228,7 @@
 |  | label(code, label_df, portfolio_type) | 为列添加分类标签 |
 |  | expand(portfolio_type) | 将行业标签展开到股票; 仅支持 astock |
 |  | info(column, portfolio_type) | 按当前表对齐字段 |
-|  | ic(shift, listing_limit, drop_st, tradestatus, portfolio_type) | 因子与未来收益的截面相关 |
+|  | ic(shift, listing_limit, drop_st, tradestatus, portfolio_type, *, fillna=True) | 因子与未来收益的截面相关 |
 |  | ir(listing_limit, drop_st, tradestatus, portfolio_type) | 滚动 IC 均值/标准差 |
 |  | port(ret, listing_limit, drop_st, tradestatus, portfolio_type, *, rule, order, weight, shift, roll, fillna, weight_shift, min_count, return_stats, start_date) | 分组收益及可选统计 |
 |  | corr(others) | 汇总截面相关 |
@@ -282,7 +282,7 @@
 
 | Owner | Signature or property | Description |
 |---|---|---|
-| _cap Series | set_option, init_option | 更新/重置持仓参数 |
+| pd.f | set_options, reset_options, reload_options | 设置或重置 `flow.cap.*` 默认值或为新建持仓重载 YAML |
 |  | portfolio_type, name, cash, is_adj, state, unit | 持仓元数据 |
 |  | current(reindex) | 当前价格, 可校验代码/价格 |
 |  | weight, assets, share | 单位转换 |

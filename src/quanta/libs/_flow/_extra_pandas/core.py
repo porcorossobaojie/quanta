@@ -7,12 +7,12 @@ Created on Fri Feb 20 15:40:15 2026
 
 import numpy as np
 import pandas as pd
-from ..._pandas.gen.portfolio import PortfolioResult as _PortfolioResult
+from ..._pandas.gen.portfolio import PortfolioResult as _PortfolioResult, _align
 
-from functools import lru_cache
+from functools import lru_cache, partial
 from typing import Optional, Union, Dict, Any, Tuple
 from quanta.libs._flow._main import __instance__
-from quanta.libs._flow._options import get_option, get_recommend_options, unset
+from ...utils._decorator import defaults
 from quanta.config import settings
 from quanta.libs.utils import dict_to_dataclass
 
@@ -54,6 +54,15 @@ def industry(code: str) -> Dict[str, pd.DataFrame]:
     dic = {i: x[i].reindex(stock_list, axis=1).fillna(False) for i in x.columns.get_level_values(code).unique().sort_values()}
     return dic
 
+# One binding shared by all consumers of the investable universe.
+_filter_defaults = partial(
+    defaults, 'flow.filtered',
+    listing_limit='flow.listing.limit',
+    drop_st='flow.not_st.value',
+)
+
+
+@defaults(listing_limit='flow.listing.limit')
 @lru_cache(maxsize=8)
 def listing(
     listing_limit: int = 126,
@@ -93,9 +102,10 @@ def listing(
     ins = __instance__.get(portfolio_type).listing(listing_limit)
     return ins
 
+@defaults('flow.not_st')
 @lru_cache(maxsize=8)
 def not_st(
-    value: int = 1,
+    value: Optional[int] = 1,
     portfolio_type: str = 'astock'
 ) -> pd.DataFrame:
     """
@@ -104,8 +114,8 @@ def not_st(
 
     Parameters
     ----------
-    value : int
-        The status threshold for ST. Default is 1.
+    value : int, optional
+        Default 1. None disables ST filtering.
     portfolio_type : str
         The type of portfolio. Default is 'astock'.
 
@@ -118,8 +128,8 @@ def not_st(
 
     参数
     ----
-    value : int
-        ST 的状态阈值. 默认为 1.
+    value : int, optional
+        ST 阈值默认为 1。None 不过滤。
     portfolio_type : str
         投资组合类型. 默认为 'astock'.
 
@@ -132,10 +142,11 @@ def not_st(
     ins = __instance__.get(portfolio_type).not_st(value)
     return ins
 
+@defaults('flow.tradestatus')
 @lru_cache(maxsize=8)
 def enstatus(
     portfolio_type: str = 'astock',
-    periods: Optional[int] = None,
+    periods: Optional[int] = 126,
     min_periods: Optional[int] = None
 ) -> pd.DataFrame:
     """
@@ -147,7 +158,7 @@ def enstatus(
     portfolio_type : str
         The type of portfolio. Default is 'astock'.
     periods : Optional[int]
-        None checks only the current row. Otherwise use this window length.
+        Default 126 trading days. None checks only the current row.
     min_periods : Optional[int]
         The tradable count must exceed this value. Default is periods // 2.
 
@@ -163,7 +174,7 @@ def enstatus(
     portfolio_type : str
         投资组合类型. 默认为 'astock'.
     periods : Optional[int]
-        默认 None 仅检查当日状态, 指定后同时检查窗口内的可交易天数.
+        默认窗口为 126 个交易日。显式传入 None 仅检查当日状态。
     min_periods : Optional[int]
         可交易天数须严格大于此值. 默认为 periods // 2.
 
@@ -180,13 +191,14 @@ def enstatus(
         ins = ins & (ins.rolling(periods, min_periods=1).sum() > min_periods)
     return ins
 
+@_filter_defaults('flow.tradestatus')
 @lru_cache(maxsize=8)
 def filtered(
     listing_limit: int = 126,
-    drop_st: int = 1,
+    drop_st: Optional[int] = 1,
     tradestatus: bool = True,
     portfolio_type: str = 'astock',
-    periods: int = 126,
+    periods: Optional[int] = 126,
     min_periods: Optional[int] = None
 ) -> pd.DataFrame:
     """
@@ -204,8 +216,8 @@ def filtered(
     portfolio_type : str
         The type of portfolio. Default is 'astock'.
     periods : int, optional
-        Default is 126 here. DataFrame.f.filtered() passes None by default
-        to check only the current trading status.
+        Default 126 trading days, shared with IC and automatic portfolio filtering.
+        None checks only the current day.
     min_periods : int, optional
         Tradable days must exceed this threshold. Default is periods // 2.
 
@@ -227,8 +239,7 @@ def filtered(
     portfolio_type : str
         投资组合类型. 默认为 'astock'.
     periods : int, optional
-        底层默认窗口为 126. DataFrame.f.filtered() 默认传入 None,
-        交易状态仅检查当日.
+        默认 126 个交易日，与 IC 和组合自动过滤共用。显式传入 None 仅检查当日。
     min_periods : int, optional
         窗口内可交易天数须严格大于此值. 默认为 periods // 2.
 
@@ -657,11 +668,12 @@ def merge(
         factors_merged = pd.concat(factors_dict, axis=1).T.groupby(level=1).mean().T
         return factors_merged
 
+@_filter_defaults('gen', 'returns')
 def port(
     df_obj: pd.DataFrame,
     ret: Optional[pd.DataFrame] = None,
     listing_limit: int = 126,
-    drop_st: int = 1,
+    drop_st: Optional[int] = 1,
     tradestatus: bool = True,
     portfolio_type: Optional[str] = None,
     *,
@@ -893,13 +905,16 @@ def trend(
     x = pd.DataFrame(clock, index=df_obj.index, columns=df_obj.columns, copy=False)
     return df_obj.rolling(periods, min_periods=minimum).corr(x)
 
+@_filter_defaults('returns')
 def ic(
     df_obj: pd.DataFrame,
     shift: int = 1,
     listing_limit: int = 126,
-    drop_st: int = 1,
+    drop_st: Optional[int] = 1,
     tradestatus: bool = True,
-    portfolio_type: Optional[str] = None
+    portfolio_type: Optional[str] = None,
+    *,
+    fillna: bool = True,
 ) -> pd.Series:
     """
     ===========================================================================
@@ -910,7 +925,10 @@ def ic(
     df_obj : pd.DataFrame
         The factor values.
     shift : int
-        Shift of returns for correlation calculation. Default is 1.
+        Signal lag in rows, as in f.port(). Default is 1.
+    fillna : bool
+        True carries whole signal rows onto the return calendar before lagging,
+        including after the last signal. False lags original observations first.
     listing_limit : int
         Minimum listing duration. Default is 126.
     drop_st : int
@@ -932,7 +950,10 @@ def ic(
     df_obj : pd.DataFrame
         因子值.
     shift : int
-        和滞后 n 期的 returns 做 IC. 默认为 1.
+        信号滞后行数, 与 f.port() 一致. 默认为 1.
+    fillna : bool
+        默认先按收益日历延续整行信号再滞后, 最后一次信号也延续至收益表末日.
+        False 时先按原始信号行滞后再对齐. 两种方式都不填补行内缺失值.
     listing_limit : int
         最小上市时长. 默认为 126.
     drop_st : int
@@ -951,9 +972,9 @@ def ic(
     portfolio_type = df_obj.columns.name.split('_')[0] if portfolio_type is None else portfolio_type
     filter_df = filtered(listing_limit, drop_st, tradestatus, portfolio_type).reindex_like(df_obj).fillna(False)
     df_obj = df_obj[filter_df]
-    ret = __instance__[portfolio_type](config.trade_keys.returns)
-    x = df_obj.shift(shift).corrwith(ret, axis=1)
-    return x
+    ret = __instance__[portfolio_type](config.trade_keys.returns).sort_index()
+    aligned = _align(df_obj, ret, shift, fillna, np.nan)
+    return aligned.corrwith(ret, axis=1)
 
 def ic_predict(
     Series: pd.Series,
@@ -1020,11 +1041,12 @@ def ic_predict(
     df = pd.DataFrame(np.array([y_pred, r[:-1]]), columns = Series.index[-y_pred.shape[0]:], index=['p', 'r']).T
     return df
 
+@_filter_defaults('flow.ir')
 def ir(
     df_obj: Union[pd.DataFrame, pd.Series],
     periods: int = 126,
     listing_limit: int = 126,
-    drop_st: int = 1,
+    drop_st: Optional[int] = 1,
     tradestatus: bool = True,
     portfolio_type: Optional[str] = None
 ) -> pd.Series:
@@ -1076,7 +1098,8 @@ def ir(
     ---------------------------------------------------------------------------
     """
     if isinstance(df_obj, pd.DataFrame):
-        df_obj = ic(df_obj, listing_limit, drop_st, tradestatus, portfolio_type)
+        df_obj = ic(df_obj, listing_limit=listing_limit, drop_st=drop_st,
+                    tradestatus=tradestatus, portfolio_type=portfolio_type)
     x = df_obj.rolling(periods, min_periods=periods // 4)
     ir_val = x.mean() / x.std()
     return ir_val
@@ -1143,23 +1166,19 @@ class test:
     compare_price = config.trade_keys.avgprice
     high = config.trade_keys.high_limit
     low = config.trade_keys.low_limit
-    limit = get_recommend_options()['test.limit']
-    cost = get_recommend_options()['test.cost']
 
+    @defaults('flow.test')
     def __init__(
         self,
         df: pd.DataFrame,
-        shift: Any = unset,
+        shift: int = 1,
         *,
-        cost: Any = unset,
-        limit: Any = unset
+        cost: float = 0.00075,
+        limit: float = 0.01
     ) -> None:
         """Shift and normalize positive targets | 将目标权重移期, 仅保留正值并逐行归一化"""
-        shift = get_option('test.shift') if shift is unset else shift
-        self.cost = get_option('test.cost') if cost is unset else cost
-        self.limit = (
-            get_option('test.limit') if limit is unset else limit
-        )
+        self.cost = cost
+        self.limit = limit
         df = df.astype('float').shift(shift)
         df = df[df > 0].dropna(how='all', axis=1).dropna(how='all', axis=0)
         df = df.div(df.sum(axis=1), axis=0)
@@ -1263,10 +1282,13 @@ class test:
 
     def action_returns(self, df: pd.DataFrame) -> Any:
         """Calculates returns specifically for buy and sell actions | 专门计算买入和卖出行为的收益率"""
-        buy_actions = df[(df.shift() == 0) & df > 0].notnull()
-        buy_ret = (buy_actions.f.info(self.settle_price) / buy_actions.f.info(self.trade_price))[buy_actions] - 1
-        sell_actions =  df[(df == 0) & (df.shift() > 0)].notnull()
-        sell_ret = ( sell_actions.f.info(self.trade_price) / sell_actions.f.info(self.settle_price).shift())[sell_actions] - 1
+        prev = df.shift(1, fill_value=0.0)
+        buy_actions = (prev == 0) & (df > 0)
+        sell_actions = (prev > 0) & (df == 0)
+        settle = df.f.info(self.settle_price)
+        trade = df.f.info(self.trade_price)
+        buy_ret = (settle / trade - 1).where(buy_actions)
+        sell_ret = (trade / settle.shift() - 1).where(sell_actions)
         return type('returns', (), {'buy':buy_ret, 'sell':sell_ret})
 
     def real_returns(self, df: pd.DataFrame) -> pd.DataFrame:

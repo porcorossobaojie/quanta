@@ -8,46 +8,26 @@ Created on Fri Feb 27 16:50:12 2026
 import pandas as pd
 from ..._pandas.gen.portfolio import PortfolioResult as _PortfolioResult
 from functools import lru_cache
-from typing import Any, Dict, Optional, Tuple
-from ....config import settings
-from ....libs.utils._decorator import doc_inherit
+from typing import Optional, Tuple
+from ...utils._decorator import defaults, doc_inherit
+from ...utils._options import group_values
+from ..._pandas._options import accessor_name, options_api, register
 
 from .core import *
+from .core import _filter_defaults
 from .._cap.core import *
-from .._options import (
-    get_option,
-    get_options,
-    get_recommend_options,
-    set_options,
-    unset,
-)
-
-config = settings('flow')
 
 
-class _options_meta(type):
-    """Class-level option properties | 类级选项属性"""
-
-    @property
-    def options(cls) -> Dict[str, Any]:
-        """Return the effective experiment options | 返回当前实验的有效参数"""
-        return get_options()
-
-    @property
-    def recommend_options(cls) -> Dict[str, Any]:
-        """Return the initialization defaults | 返回初始化默认参数"""
-        return get_recommend_options()
-
-
-class class_obj(metaclass=_options_meta):
+@register
+class class_obj(options_api):
     """
     ===========================================================================
     Static utility class registered to Pandas for standalone flow extra
     operations. Experiment defaults are available through set_options,
-    options, and recommend_options.
+    options, and default_options.
     ---------------------------------------------------------------------------
     注册到 Pandas 的静态工具类, 用于独立的数据流额外操作.
-    实验默认值通过 set_options, options 和 recommend_options 访问.
+    实验默认值通过 set_options, options 和 default_options 访问.
     ---------------------------------------------------------------------------
     """
     merge = staticmethod(merge)
@@ -56,12 +36,9 @@ class class_obj(metaclass=_options_meta):
     unit = staticmethod(Unit)
     chain = staticmethod(Chain)
     industry = staticmethod(industry)
-    set_options = staticmethod(set_options)
-
-setattr(pd, config.extra_pandas_attrname, class_obj)
 
 
-@pd.api.extensions.register_dataframe_accessor(config.extra_pandas_attrname)
+@pd.api.extensions.register_dataframe_accessor(accessor_name)
 class flow_extra():
     """
     ===========================================================================
@@ -76,46 +53,52 @@ class flow_extra():
         """Initializes the DataFrame accessor | 初始化 DataFrame 访问器"""
         self._obj = df_obj
 
+    @defaults('flow.listing')
     @doc_inherit(listing)
     def listing(
         self,
-        limit: int,
+        limit: int = 126,
         portfolio_type: Optional[str] = None
     ) -> pd.DataFrame:
         portfolio_type = self._obj.columns.name.split('_')[0] if portfolio_type is None else portfolio_type
         x = listing(limit, portfolio_type).reindex_like(self._obj).fillna(False)
         return self._obj[x]
 
+    @defaults('flow.not_st')
     @doc_inherit(not_st)
     def not_st(
         self,
-        value: int = 1,
+        value: Optional[int] = 1,
         portfolio_type: Optional[str] = None
     ) -> pd.DataFrame:
+        if value is None:
+            return self._obj.copy()
         portfolio_type = self._obj.columns.name.split('_')[0] if portfolio_type is None else portfolio_type
         x = not_st(value, portfolio_type).reindex_like(self._obj).fillna(False)
         return self._obj[x]
 
+    @defaults('flow.tradestatus')
     @doc_inherit(enstatus)
     def tradestatus(
         self,
-        periods: int = None,
-        min_periods:int = None,
+        periods: Optional[int] = 126,
+        min_periods: Optional[int] = None,
         portfolio_type: Optional[str] = None
     ) -> pd.DataFrame:
         portfolio_type = self._obj.columns.name.split('_')[0] if portfolio_type is None else portfolio_type
         x = enstatus(portfolio_type, periods, min_periods).reindex_like(self._obj).fillna(False)
         return self._obj[x]
 
+    @_filter_defaults('flow.tradestatus')
     @doc_inherit(filtered)
     def filtered(
         self,
         listing_limit: int = 126,
-        drop_st: int = 1,
+        drop_st: Optional[int] = 1,
         tradestatus: bool = True,
         portfolio_type: Optional[str] = None,
-        periods: int = None,
-        min_periods:int = None
+        periods: Optional[int] = 126,
+        min_periods: Optional[int] = None
     ) -> pd.DataFrame:
         portfolio_type = self._obj.columns.name.split('_')[0] if portfolio_type is None else portfolio_type
         x = filtered(listing_limit, drop_st, tradestatus, portfolio_type, periods, min_periods).reindex_like(self._obj).fillna(False)
@@ -226,40 +209,46 @@ class flow_extra():
     ) -> pd.DataFrame:
         return info(self._obj, column, portfolio_type)
 
+    @_filter_defaults('returns')
     @doc_inherit(ic)
     def ic(
         self,
         shift: int = 1,
         listing_limit: int = 126,
-        drop_st: int = 1,
+        drop_st: Optional[int] = 1,
         tradestatus: bool = True,
-        portfolio_type: Optional[str] = None
+        portfolio_type: Optional[str] = None,
+        *,
+        fillna: bool = True,
     ) -> pd.Series:
-        return ic(self._obj, shift, listing_limit, drop_st, tradestatus, portfolio_type)
+        return ic(self._obj, shift, listing_limit, drop_st, tradestatus, portfolio_type, fillna=fillna)
 
+    @_filter_defaults('flow.ir')
     @doc_inherit(ir)
     def ir(
         self,
         listing_limit: int = 126,
-        drop_st: int = 1,
+        drop_st: Optional[int] = 1,
         tradestatus: bool = True,
-        portfolio_type: Optional[str] = None
+        portfolio_type: Optional[str] = None,
+        *,
+        periods: int = 126,
     ) -> pd.Series:
         x = self.ic(
-            shift=1,
             listing_limit=listing_limit,
             drop_st=drop_st,
             tradestatus=tradestatus,
             portfolio_type=portfolio_type
         )
-        return ir(x)
+        return ir(x, periods=periods)
 
+    @_filter_defaults('gen', 'returns')
     @doc_inherit(port)
     def port(
         self,
         ret: Optional[pd.DataFrame] = None,
         listing_limit: int = 126,
-        drop_st: int = 1,
+        drop_st: Optional[int] = 1,
         tradestatus: bool = True,
         portfolio_type: Optional[str] = None,
         *,
@@ -285,29 +274,28 @@ class flow_extra():
     def corr(self, others: Optional[pd.DataFrame] = None) -> pd.Series:
         return corr(self._obj, others)
 
+    @defaults('flow.chain')
     @doc_inherit(Chain)
     def chain(
         self,
-        cash: Any = unset,
-        trade_cost: Any = unset
+        cash: float = 10000,
+        trade_cost: bool = True
     ) -> Chain:
-        cash = get_option('chain.cash') if cash is unset else cash
-        trade_cost = (
-            get_option('chain.trade_cost') if trade_cost is unset else trade_cost
-        )
-        return self._chain(cash, trade_cost)
+        cap = tuple(group_values('flow.cap').items())
+        return self._chain(cash, trade_cost, cap)
 
     @lru_cache(maxsize=2)
-    def _chain(self, cash: Any, trade_cost: Any) -> Chain:
-        return Chain(self._obj, cash, trade_cost)
+    def _chain(self, cash: float, trade_cost: bool, cap: tuple) -> Chain:
+        return Chain(self._obj, cash, trade_cost, _cap=cap)
 
+    @defaults('flow.test')
     @doc_inherit(test)
     def test(
         self,
-        shift: Any = unset,
+        shift: int = 1,
         *,
-        cost: Any = unset,
-        limit: Any = unset
+        cost: float = 0.00075,
+        limit: float = 0.01
     ) -> 'test':
         return test(self._obj, shift, cost=cost, limit=limit)
 
@@ -336,7 +324,7 @@ class flow_extra():
         return at(self._obj, start, end, head)
 
 
-@pd.api.extensions.register_series_accessor(config.extra_pandas_attrname)
+@pd.api.extensions.register_series_accessor(accessor_name)
 class flow_extra_series():
     """
     ===========================================================================
