@@ -10,8 +10,6 @@ three layers:
 - Numba kernels in `group/_rank.py`, `portfolio/_aggregate.py`,
   `event/_event_stats.py` and `event/_window_fit.py`.
 
-`dev.py` contains development prototypes and is not imported by the package.
-
 ```
 gen/
 ├── core.py           # weight, cut, d_cut, roll_weight and peaks
@@ -649,8 +647,6 @@ assert flags["A"].iloc[2:4].tolist() == [1.0, 1.0]
 - `group/`, `portfolio/` 和 `event/` 中的可复用计算;
 - `group/_rank.py`, `portfolio/_aggregate.py`, `event/_event_stats.py` 和
   `event/_window_fit.py` 中的 Numba 内核.
-
-`dev.py` 是开发原型, 不被包导入.
 
 ```
 gen/

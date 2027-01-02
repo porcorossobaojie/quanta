@@ -14,8 +14,7 @@ Module Structure
 ```text
 db/
 ├── __init__.py             # Package marker
-├── main.py                 # Register pd.db and DataFrame.db; write helpers
-└── dev.py                  # Development placeholder
+└── main.py                 # Register pd.db and DataFrame.db; write helpers
 ```
 
 Public API
@@ -48,8 +47,7 @@ pd.db           database facade instance                       Configured db fac
 ```text
 db/
 ├── __init__.py             # 包初始化文件
-├── main.py                 # 注册 pd.db 和 DataFrame.db; 写入辅助方法
-└── dev.py                  # 开发占位文件
+└── main.py                 # 注册 pd.db 和 DataFrame.db; 写入辅助方法
 ```
 
 公开接口

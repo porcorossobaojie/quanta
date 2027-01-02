@@ -13,7 +13,6 @@ stats/
 ├── _neutral.py   # input alignment and neutralization dispatch
 ├── _regression.py # Numba simple and multiple regression kernels
 ├── _residual.py  # residual kernels and lazy rolling_residual
-├── dev.py        # development placeholder
 └── docs/         # this four-file manual
 ```
 
@@ -442,7 +441,6 @@ stats/
 ├── _neutral.py   # 输入对齐与中性化分发
 ├── _regression.py # simple 与 multiple Numba 回归内核
 ├── _residual.py  # 残差内核与延迟 rolling_residual
-├── dev.py        # 开发占位文件
 └── docs/         # 本四文件手册
 ```
 

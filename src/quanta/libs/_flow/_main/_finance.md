@@ -309,11 +309,10 @@ for d in range(day, stop):
 3. 按 `due`、`offset` 确定窗口末端；对每一格查对应的自然季度和差分基期，最后检查 `min_periods`。
 4. 与返回表该交易日的一行比较，既检查数值也检查 `NaN` 位置。对迟报、修订，分别检查公告日和下一交易日。
 
-在项目根目录、已配置 Quanta 的 Python 环境中，可运行以下命令。第二条还需要真实数据库以及既有的历史提前取值案例 CSV。
+在项目根目录、已配置 Quanta 的 Python 环境中，可运行以下命令。
 
 ```powershell
 python -m pytest tests/test_finance.py tests/test_finance_pit.py -q
-python tests/audit_finance_pit.py finance_audit_20261213_early.csv
 ```
 
-相关代码：[接口和长窗口测试](../../../../../tests/test_finance.py) · [迟报、修订与过期边界测试](../../../../../tests/test_finance_pit.py) · [真实数据独立复算](../../../../../tests/audit_finance_pit.py)。
+相关代码：[接口和长窗口测试](../../../../../tests/test_finance.py) · [迟报、修订与过期边界测试](../../../../../tests/test_finance_pit.py)。

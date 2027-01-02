@@ -8,7 +8,6 @@
 analysis/
 ├── core.py    # maxdown, sharpe, effective
 ├── main.py    # Series.analysis and DataFrame.analysis accessors
-├── dev.py     # development placeholder
 └── docs/      # this four-file manual
 ```
 
@@ -223,7 +222,6 @@ Row R2 has two negative 0.1 changes, giving two negative 0.01 contributions.
 analysis/
 ├── core.py    # maxdown, sharpe, effective
 ├── main.py    # Series.analysis 与 DataFrame.analysis 访问器
-├── dev.py     # 开发占位文件
 └── docs/      # 本四文件手册
 ```
 

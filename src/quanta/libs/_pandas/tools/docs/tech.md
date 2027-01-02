@@ -8,7 +8,6 @@
 tools/
 ├── core.py    # fillna, shift, log, halflife and array_roll
 ├── main.py    # DataFrame.tools, Series.tools and pd.tools binding
-├── dev.py     # development placeholder
 └── docs/      # this four-file manual
 ```
 
@@ -272,7 +271,6 @@ therefore returns the same kind of NumPy view.
 tools/
 ├── core.py    # fillna, shift, log, halflife 和 array_roll
 ├── main.py    # DataFrame.tools, Series.tools 与 pd.tools 绑定
-├── dev.py     # 开发占位文件
 └── docs/      # 本四文件手册
 ```
 

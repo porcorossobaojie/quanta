@@ -549,20 +549,3 @@ def expose(
     for i,j in enumerate(xs):
         print(f"factor_{i+1}: expose -> <{round(df_neu.corrwith(j[0], axis=1).mean(), 4)}> with hope <{j[1]}>")
     return df_neu
-
-'''
-import quanta
-from quanta import flow
-df_obj = flow.astock(flow.config.returns)
-key_factors = {'amount':flow.astock(flow.config.turnover)}
-const: bool = True
-neu_axis: int = 0
-periods: Optional[int] = 252
-#w: Optional[np.ndarray] = None
-resid: bool = True
-#w = quanta.faclib.barra.us4.size()
-w = pd.tools.halflife(252, 63)
-p = periods
-dtype=None
-g1 = df_obj.stats.neutral(amount=flow.astock(flow.config.turnover), w=w, neu_axis=0, periods=252)
-'''

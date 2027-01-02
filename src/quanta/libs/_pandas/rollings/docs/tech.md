@@ -10,7 +10,6 @@ rollings/
 ├── base.py    # ts_rank_unit, ts_sort_unit, ts_argsort_unit
 ├── core.py    # _meta, _max, _min, _rank and _rolls
 ├── main.py    # Series.rollings and DataFrame.rollings accessors
-├── dev.py     # development placeholder
 └── docs/      # this four-file manual
 ```
 
@@ -289,7 +288,6 @@ rollings/
 ├── base.py    # ts_rank_unit, ts_sort_unit, ts_argsort_unit
 ├── core.py    # _meta, _max, _min, _rank 和 _rolls
 ├── main.py    # Series.rollings 与 DataFrame.rollings 访问器
-├── dev.py     # 开发占位文件
 └── docs/      # 本四文件手册
 ```
 

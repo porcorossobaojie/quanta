@@ -8,7 +8,6 @@ Created on Tue May 12 09:57:31 2026
 from typing import Optional, Union, List, Dict, Any
 import pandas as pd
 
-from ...libs import _flow as flow
 from ...libs.utils import dict_to_dataclass, doc_inherit, filter_class_attrs
 from ..barra._base import main as meta
 
