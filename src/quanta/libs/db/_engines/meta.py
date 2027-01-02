@@ -9,7 +9,7 @@ from pathlib import Path
 import pandas as pd
 
 from typing import Any, Callable, Dict, List, Optional, Type
-from ....libs.utils import filter_class_attrs, merge_dicts, timing_decorator
+from quanta.libs.utils import filter_class_attrs, merge_dicts, timing_decorator
 
 class main:
     """

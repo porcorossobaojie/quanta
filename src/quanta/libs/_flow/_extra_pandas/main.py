@@ -6,16 +6,16 @@ Created on Fri Feb 27 16:50:12 2026
 """
 
 import pandas as pd
-from ..._pandas.gen.portfolio import PortfolioResult as _PortfolioResult
+from quanta.libs._pandas.gen.portfolio import PortfolioResult as _PortfolioResult
 from functools import lru_cache
 from typing import Optional, Tuple
-from ...utils._decorator import defaults, doc_inherit
-from ...utils._options import group_values
-from ..._pandas._options import accessor_name, options_api, register
+from quanta.libs.utils._decorator import defaults, doc_inherit
+from quanta.libs.utils._options import group_values
+from quanta.libs._pandas._options import accessor_name, options_api, register
 
-from .core import *
-from .core import _filter_defaults
-from .._cap.core import *
+from quanta.libs._flow._extra_pandas.core import *
+from quanta.libs._flow._extra_pandas.core import _filter_defaults
+from quanta.libs._flow._cap.core import *
 
 
 @register
@@ -153,7 +153,7 @@ class flow_extra():
         -----------------------------------------------------------------------
         """
         # Load the window implementation on demand. | 调用时再加载事件窗口实现.
-        from ..._pandas.gen.event import event_window
+        from quanta.libs._pandas.gen.event import event_window
         return event_window(self._obj, periods, mask=mask, threshold=threshold, min_periods=min_periods)
 
     @doc_inherit(trend)

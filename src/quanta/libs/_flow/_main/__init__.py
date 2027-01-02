@@ -1,8 +1,8 @@
-from ....config import settings as _settings
+from quanta.config import settings as _settings
 _portfolio_types = _settings('data').public_keys.recommend_settings.portfolio_types
 
-from ._base import main as _meta
-from ._connect import main as _calendar
+from quanta.libs._flow._main._base import main as _meta
+from quanta.libs._flow._main._connect import main as _calendar
 
 calendar_days = _calendar.calendar.calendar_days
 trade_days = _calendar.calendar.trade_days

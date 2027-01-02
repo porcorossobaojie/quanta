@@ -6,7 +6,7 @@ Created on Wed Feb  4 22:29:21 2026
 """
 import os
 os.environ.pop('NUMBA_DISABLE_JIT', None)
-os.environ['NUMBA_NUM_THREADS'] = f'{os.cpu_count()}'
+os.environ.setdefault('NUMBA_NUM_THREADS', str(os.cpu_count() or 1))
 os.environ['NUMBA_THREADING_LAYER'] = 'tbb'
 import numpy as np
 import pandas as pd
@@ -456,7 +456,7 @@ def neutral(
     前部窗口位置为 NaN. 形状说明见 regression.md.
     ---------------------------------------------------------------------------
     """
-    from ._neutral import neutral as fit
+    from quanta.libs._pandas.stats._neutral import neutral as fit
     return fit(df_obj, const, neu_axis, periods, w, l2, resid, dtype, **key_factors)
 
 

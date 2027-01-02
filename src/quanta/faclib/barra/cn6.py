@@ -8,8 +8,8 @@ Created on Tue May 12 09:57:31 2026
 from typing import Optional, Union, List, Dict, Any
 import pandas as pd
 
-from ...libs.utils import dict_to_dataclass, doc_inherit, filter_class_attrs
-from ..barra._base import main as meta
+from quanta.libs.utils import dict_to_dataclass, doc_inherit, filter_class_attrs
+from quanta.faclib.barra._base import main as meta
 
 class main():
     """Implementation of the Barra CN6 factor model | Barra CN6 因子模型实现"""

@@ -1,1 +1,1 @@
-from .main import main as main
+from quanta.faclib._base.main import main as main

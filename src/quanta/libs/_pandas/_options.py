@@ -3,8 +3,8 @@ from types import MappingProxyType
 
 import pandas as pd
 
-from ...config import settings
-from ..utils import get_options, reload_options, reset_options, set_options
+from quanta.config import settings
+from quanta.libs.utils import get_options, reload_options, reset_options, set_options
 
 
 accessor_name = settings('flow').extra_pandas_attrname

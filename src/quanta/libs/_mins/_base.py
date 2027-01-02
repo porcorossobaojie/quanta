@@ -11,7 +11,7 @@ import pandas as pd
 
 from quanta.libs._mins._connect import main as meta_table
 from quanta.config import settings
-from ..utils import defaults, get_options
+from quanta.libs.utils import defaults, get_options
 
 TABLE_DIC = {i: {} for i in settings('data').public_keys.minfreq_settings.portfolio_types}
 table_info = settings('libs').db.DuckDB.recommend_settings

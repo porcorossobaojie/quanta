@@ -1,1 +1,1 @@
-from .tonghua.main import main as tonghua
+from quanta.trade.pipeline.tonghua.main import main as tonghua

@@ -5,11 +5,13 @@ Created on Wed Feb  4 17:59:34 2026
 @author: Porco Rosso
 """
 
-import pandas as pd
-from .core import *
-from ...utils._decorator import doc_inherit
+from pathlib import Path
 
-MODULE_DIR = __name__.split('.')[-2]
+import pandas as pd
+from quanta.libs._pandas.analysis.core import *
+from quanta.libs.utils._decorator import doc_inherit
+
+MODULE_DIR = Path(__file__).parent.name
 
 
 @pd.api.extensions.register_series_accessor(MODULE_DIR)

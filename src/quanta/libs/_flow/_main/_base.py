@@ -9,9 +9,9 @@ import pandas as pd
 from functools import lru_cache
 from typing import Optional, Union, List, Dict, Any
 
-from ._connect import main as meta_table
-from . import _finance
-from ....config import settings
+from quanta.libs._flow._main._connect import main as meta_table
+from quanta.libs._flow._main import _finance
+from quanta.config import settings
 from quanta.libs.utils import calendar, defaults
 
 table_info = settings('data').public_keys.recommend_settings

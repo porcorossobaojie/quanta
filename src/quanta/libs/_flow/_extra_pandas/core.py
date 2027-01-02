@@ -7,12 +7,12 @@ Created on Fri Feb 20 15:40:15 2026
 
 import numpy as np
 import pandas as pd
-from ..._pandas.gen.portfolio import PortfolioResult as _PortfolioResult, _align
+from quanta.libs._pandas.gen.portfolio import PortfolioResult as _PortfolioResult, _align
 
 from functools import lru_cache, partial
 from typing import Optional, Union, Dict, Any, Tuple
 from quanta.libs._flow._main import __instance__
-from ...utils._decorator import defaults
+from quanta.libs.utils._decorator import defaults
 from quanta.config import settings
 from quanta.libs.utils import dict_to_dataclass
 
@@ -893,7 +893,7 @@ def trend(
     if not isinstance(periods, (int, np.integer)) or periods < 1:
         raise ValueError('periods must be a positive integer')
     if method == 'slope':
-        from ._trend import slope
+        from quanta.libs._flow._extra_pandas._trend import slope
         return slope(df_obj, int(periods), normalize, min_periods, l2, dtype)
     if method != 'corr':
         raise ValueError("method must be 'corr' or 'slope'")

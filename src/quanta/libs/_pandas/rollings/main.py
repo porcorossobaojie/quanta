@@ -5,11 +5,13 @@ Created on Wed Feb  4 22:19:29 2026
 @author: Porco Rosso
 """
 
+from pathlib import Path
+
 import pandas as pd
 from typing import Optional
-from .core import _rolls as rolls
+from quanta.libs._pandas.rollings.core import _rolls as rolls
 
-MODULE_DIR = __name__.split('.')[-2]
+MODULE_DIR = Path(__file__).parent.name
 
 @pd.api.extensions.register_series_accessor(MODULE_DIR)
 class main:

@@ -1,1 +1,1 @@
-from . import barra
+from quanta.faclib import barra

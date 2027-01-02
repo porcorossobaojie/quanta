@@ -8,8 +8,8 @@ from functools import lru_cache
 from typing import Optional, Union
 
 import pandas as pd
-from ....config import settings, login_info
-from ...db.main import main as db
+from quanta.config import settings, login_info
+from quanta.libs.db.main import main as db
 
 class main():
     """

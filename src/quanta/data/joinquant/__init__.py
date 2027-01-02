@@ -4,9 +4,9 @@ from typing import Any, Dict, List, Optional, Union
 import numpy as np
 import pandas as pd
 
-from .dt_table import daily as dt_daily
-from .id_table import daily as id_daily
-from .mt_table import daily as _minute_daily
+from quanta.data.joinquant.dt_table import daily as dt_daily
+from quanta.data.joinquant.id_table import daily as id_daily
+from quanta.data.joinquant.mt_table import daily as _minute_daily
 from quanta.libs.utils import dict_to_dataclass
 
 __all__ = ['daily', 'minute', 'check']

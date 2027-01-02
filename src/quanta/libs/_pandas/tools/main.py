@@ -6,12 +6,14 @@ Created on Wed Feb  4 21:52:33 2026
 """
 
 import numpy as np
+from pathlib import Path
+
 import pandas as pd
 from typing import Union, List, Any
-from .core import *
-from ...utils._decorator import doc_inherit
+from quanta.libs._pandas.tools.core import *
+from quanta.libs.utils._decorator import doc_inherit
 
-MODULE_DIR = __name__.split('.')[-2]
+MODULE_DIR = Path(__file__).parent.name
 
 
 @pd.api.extensions.register_dataframe_accessor(MODULE_DIR)

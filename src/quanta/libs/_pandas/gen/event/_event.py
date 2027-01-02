@@ -9,8 +9,8 @@ import numpy as np
 import pandas as pd
 from pandas.api.types import is_bool_dtype
 
-from . import _event_stats as stats
-from ._window_fit import fit_options
+from quanta.libs._pandas.gen.event import _event_stats as stats
+from quanta.libs._pandas.gen.event._window_fit import fit_options
 
 
 def _integer(name, value, lower=0):

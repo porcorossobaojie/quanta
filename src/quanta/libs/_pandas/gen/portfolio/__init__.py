@@ -5,9 +5,9 @@ from numbers import Integral
 import numpy as np
 import pandas as pd
 
-from ...tools.core import fillna as fillna_func
-from ..group import GroupResult, group_codes
-from ._aggregate import aggregate
+from quanta.libs._pandas.tools.core import fillna as fillna_func
+from quanta.libs._pandas.gen.group import GroupResult, group_codes
+from quanta.libs._pandas.gen.portfolio._aggregate import aggregate
 
 __all__ = ['portfolio', 'group_return', 'PortfolioResult']
 

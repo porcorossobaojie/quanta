@@ -11,9 +11,9 @@ import pandas as pd
 from pathlib import Path
 import duckdb
 
-from ....config import settings
-from .meta import main as meta
-from ...db._data_type_standard import data_trans
+from quanta.config import settings
+from quanta.libs.db._engines.meta import main as meta
+from quanta.libs.db._data_type_standard import data_trans
 
 config = settings('libs').db.DuckDB
 

@@ -9,7 +9,7 @@ import numpy as np
 import pandas as pd
 from typing import Optional, Any, Callable
 
-from .base import ts_rank_unit, ts_sort_unit
+from quanta.libs._pandas.rollings.base import ts_rank_unit, ts_sort_unit
 
 __all__ = ['_rolls']
 

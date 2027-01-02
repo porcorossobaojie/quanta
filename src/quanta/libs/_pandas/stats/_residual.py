@@ -3,8 +3,8 @@ import numpy as np
 from numba import njit, prange
 from numpy.lib.stride_tricks import sliding_window_view
 
-from ._regression import _at
-from .core import fast_std
+from quanta.libs._pandas.stats._regression import _at
+from quanta.libs._pandas.stats.core import fast_std
 
 
 @njit(cache=True, parallel=True)

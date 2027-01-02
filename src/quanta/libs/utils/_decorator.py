@@ -10,7 +10,7 @@ from functools import wraps
 from inspect import Parameter, signature
 import time
 
-from . import _options
+from quanta.libs.utils import _options
 
 __all__ = ['timing_decorator', 'doc_inherit', 'lru_cache', 'defaults']
 

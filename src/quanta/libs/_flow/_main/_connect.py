@@ -9,9 +9,9 @@ from functools import lru_cache
 from typing import Optional, Union, List, Dict, Any
 import pandas as pd
 
-from ...db.main import main as db
-from ....config import settings
-from ...utils import calendar as cal
+from quanta.libs.db.main import main as db
+from quanta.config import settings
+from quanta.libs.utils import calendar as cal
 
 
 config = settings('data').public_keys

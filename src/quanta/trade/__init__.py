@@ -1,1 +1,1 @@
-from .account.main import main as account
+from quanta.trade.account.main import main as account

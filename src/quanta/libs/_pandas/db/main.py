@@ -5,11 +5,13 @@ Created on Wed Feb  4 21:30:52 2026
 @author: Porco Rosso
 """
 
+from pathlib import Path
+
 import pandas as pd
 from typing import Literal, Optional, Any
-from ...db.main import main as db
+from quanta.libs.db.main import main as db
 
-MODULE_DIR = __name__.split('.')[-2]
+MODULE_DIR = Path(__file__).parent.name
 # Register the configured database facade as pd.db.
 # 将配置的数据库门面注册为 pd.db.
 setattr(pd, MODULE_DIR, db())

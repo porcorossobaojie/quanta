@@ -9,7 +9,7 @@ next event in the same column.
 import numpy as np
 from numba import njit, prange
 
-from ._window_fit import fit_slope, window_mean
+from quanta.libs._pandas.gen.event._window_fit import fit_slope, window_mean
 
 
 LAG, DIFF, PCT, COUNT, SUM, MEAN, STD, MIN, MAX, SLOPE, CORR, FIT, VARIATION = range(13)

@@ -9,8 +9,8 @@ from typing import Any, Literal
 import numpy as np
 import pandas as pd
 
-from ..meta.main import main as meta
-from ....config import settings
+from quanta.data.joinquant.meta.main import main as meta
+from quanta.config import settings
 
 config = settings('data')
 

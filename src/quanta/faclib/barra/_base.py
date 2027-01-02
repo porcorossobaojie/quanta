@@ -8,8 +8,8 @@ from functools import lru_cache
 import numpy as np
 import pandas as pd
 
-from ...libs import _flow as flow
-from .._base.main import main as meta
+from quanta.libs import _flow as flow
+from quanta.faclib._base.main import main as meta
 
 class main(meta):
     """Base class for Barra factor calculations. | Barra因子计算基类."""

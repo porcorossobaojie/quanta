@@ -9,9 +9,9 @@ from box import Box
 import pandas as pd
 from functools import lru_cache, partial
 from typing import Optional, Union, Dict
-from .base import Series, DataFrame
-from ...utils._decorator import defaults
-from ...utils._options import group_values
+from quanta.libs._flow._cap.base import Series, DataFrame
+from quanta.libs.utils._decorator import defaults
+from quanta.libs.utils._options import group_values
 
 __all__ = ['Series', 'DataFrame', 'Unit', 'Chain']
 

@@ -9,10 +9,10 @@ import numpy as np
 import pandas as pd
 
 from scipy.signal import savgol_filter, find_peaks
-from .group import group
-from .portfolio import portfolio, group_return
+from quanta.libs._pandas.gen.group import group
+from quanta.libs._pandas.gen.portfolio import portfolio, group_return
 from typing import Optional, List, Union
-from ..tools.core import fillna as fillna_func
+from quanta.libs._pandas.tools.core import fillna as fillna_func
 
 __all__ = ['group', 'weight', 'portfolio', 'group_return', 'cut', 'roll_weight', 'd_cut', 'peaks']
 

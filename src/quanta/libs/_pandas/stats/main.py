@@ -7,11 +7,13 @@ Created on Wed Feb  4 22:29:28 2026
 
 import statsmodels as sm
 import numpy as np
+from pathlib import Path
+
 import pandas as pd
 from typing import Optional, Union, Tuple, List, Dict, Any
-from .core import *
-from ...utils._decorator import defaults, doc_inherit
-MODULE_DIR = __name__.split('.')[-2]
+from quanta.libs._pandas.stats.core import *
+from quanta.libs.utils._decorator import defaults, doc_inherit
+MODULE_DIR = Path(__file__).parent.name
 
 @pd.api.extensions.register_dataframe_accessor(MODULE_DIR)
 class main():

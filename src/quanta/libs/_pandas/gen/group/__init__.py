@@ -6,7 +6,7 @@ from numbers import Integral
 import numpy as np
 import pandas as pd
 
-from ._rank import rank_into
+from quanta.libs._pandas.gen.group._rank import rank_into
 
 __all__ = ['group']
 

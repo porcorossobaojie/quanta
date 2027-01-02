@@ -3,7 +3,7 @@ import os
 from pathlib import Path
 import importlib
 
-from ._options import options_api
+from quanta.libs._pandas._options import options_api
 
 import warnings
 warnings.simplefilter(action='ignore')

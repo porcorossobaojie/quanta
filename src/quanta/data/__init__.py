@@ -1,4 +1,4 @@
-from .joinquant import daily as _jq_daily, minute as _jq_minute, check
+from quanta.data.joinquant import daily as _jq_daily, minute as _jq_minute, check
 
 __all__ = ['daily', 'minute', 'check']
 

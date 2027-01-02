@@ -4,8 +4,8 @@ from types import SimpleNamespace
 import numpy as np
 import pandas as pd
 
-from ._regression import simple, multiple
-from ._residual import rolling_residual, cross_residual
+from quanta.libs._pandas.stats._regression import simple, multiple
+from quanta.libs._pandas.stats._residual import rolling_residual, cross_residual
 
 
 def _numeric(value, dtype):

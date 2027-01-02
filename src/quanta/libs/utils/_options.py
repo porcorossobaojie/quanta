@@ -7,7 +7,7 @@ from typing import Any, Iterator, NamedTuple
 
 import yaml
 
-from ...config._internal import MODULE_DIR, PROJECT_ROOT
+from quanta.config._internal import MODULE_DIR, PROJECT_ROOT
 
 _template = Path(MODULE_DIR) / 'options.yaml'
 _project = PROJECT_ROOT / '.env' / 'options.yaml'

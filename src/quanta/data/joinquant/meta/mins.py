@@ -9,10 +9,10 @@ import numpy as np
 import pandas as pd
 import jqdatasdk as jq
 
-from ....libs.utils import calendar
-from ....libs.db.main import main as db
-from ._common import common
-from ....config import settings
+from quanta.libs.utils import calendar
+from quanta.libs.db.main import main as db
+from quanta.data.joinquant.meta._common import common
+from quanta.config import settings
 
 config = settings('data')
 

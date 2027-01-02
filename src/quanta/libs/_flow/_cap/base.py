@@ -9,10 +9,10 @@ from typing import Optional, Union, Any, Type
 import numpy as np
 import pandas as pd
 
-from .._main import __instance__
-from ....config import settings
-from ...utils._decorator import defaults
-from ...utils._options import group_values
+from quanta.libs._flow._main import __instance__
+from quanta.config import settings
+from quanta.libs.utils._decorator import defaults
+from quanta.libs.utils._options import group_values
 
 config = settings('flow').cap
 

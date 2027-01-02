@@ -5,8 +5,8 @@ import numpy as np
 import pandas as pd
 from numba import njit
 
-from ..._pandas.gen.event import event_window
-from ..._pandas.gen.event import _event_stats as stats
+from quanta.libs._pandas.gen.event import event_window
+from quanta.libs._pandas.gen.event import _event_stats as stats
 
 
 class _event_plan(NamedTuple):
