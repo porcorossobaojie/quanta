@@ -82,8 +82,8 @@ def settings(
 ) -> Box:
     """
     ===========================================================================
-    Loads configuration from default and override YAML files.
-    At least one of the two files must exist.
+    Loads package defaults, project config/ and project .env/ in order.
+    Later files override earlier values. At least one file must exist.
 
     Parameters
     ----------
@@ -99,7 +99,7 @@ def settings(
     Box
         The merged configuration object.
     ---------------------------------------------------------------------------
-    从默认和覆盖 YAML 文件加载配置. 两个文件中至少有一个须存在.
+    按包内默认配置、项目 config/、项目 .env/ 的顺序合并, 后者优先. 至少一个文件须存在.
 
     参数
     ----
@@ -118,24 +118,16 @@ def settings(
     if yaml_file[-5:].lower() != '.yaml':
         yaml_file = f"{yaml_file}.yaml"
 
-    config_files = []
+    paths = (
+        Path(MODULE_DIR) / yaml_file,
+        PROJECT_ROOT / 'config' / yaml_file,
+        PROJECT_ROOT / '.env' / (yaml_file if env_file is None else env_file),
+    )
+    files = [path for path in dict.fromkeys(paths) if path.is_file()]
+    if not files:
+        raise FileNotFoundError(f"No configuration files found for '{yaml_file}' in quanta, config/ or .env/.")
+    return _yaml_config(files)
 
-    # 1. Load package defaults first. | 先读取包内默认配置.
-    default_config_path = Path(MODULE_DIR) / yaml_file
-    if default_config_path.is_file():
-        config_files.append(default_config_path)
-
-    # 2. Apply project overrides. | 再合并项目配置, 覆盖同名配置项.
-    override_filename = yaml_file if env_file is None else env_file
-    override_config_path = PROJECT_ROOT / '.env' / override_filename
-    if override_config_path.is_file():
-        config_files.append(override_config_path)
-
-    if not config_files:
-        raise FileNotFoundError(f"No configuration files found for '{yaml_file}' in quanta or project's .env folder.")
-
-    base = _yaml_config(config_files)
-    return base
 
 def login_info(
     env_file: str
